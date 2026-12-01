@@ -692,7 +692,7 @@
   let windowStart = null, windowInfo = null, windowLineup = [];
   // names in a fixed column on the left, one per row (see pinLabels);
   // NAME_COLUMN_PX is the room left for it at the start of the time axis
-  const NAMES_IN_MARGIN = true, NAME_COLUMN_PX = 180;
+  const NAMES_IN_MARGIN = false, NAME_COLUMN_PX = 180; // false: names sit on their lines
   // lines in contact come right up to Gadda's, stronger ties closer — see dipYFor
   const dipStyle = "close";
   // when the page last scrolled — hover previews wait until scrolling stops
