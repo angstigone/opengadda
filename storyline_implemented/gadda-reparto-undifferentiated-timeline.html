@@ -165,11 +165,9 @@
   /* only <html> scrolls — if body had its own overflow too, body would
      become the scroller and window.scrollX (which pins the names) would
      stay at 0. The graph's width follows the timeline (see pxPerYear). */
-  html { overflow-x: auto; overflow-y: auto; }
-  /* the graph is as tall as its rows; the space under it keeps the last rows
-     clear of the legend band */
-  .graph-wrap { max-width: none; width: max-content; height: auto; margin-left: var(--side-w); padding-bottom: calc(var(--legend-h, 0px) + 24px); }
-  svg { max-width: none; height: auto; flex: 0 0 auto; }
+  html { overflow-x: auto; overflow-y: hidden; }
+  .graph-wrap { max-width: none; width: max-content; height: calc(100vh - var(--legend-h, 0px)); margin-left: var(--side-w); }
+  svg { max-width: none; height: calc(100vh - var(--legend-h, 0px)); flex: 0 0 auto; }
 
   .side-panel {
     position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); z-index: 60;
@@ -197,7 +195,6 @@
   .label-layer .line-label { font-size: var(--label-size, 11px); }
   .label-bg { fill: var(--bg); }
   .name-column { fill: var(--bg); }
-  .axis-band { fill: var(--bg); }
   .name-column-edge { stroke: var(--grid); stroke-width: 1px; vector-effect: non-scaling-stroke; }
   .time-label { font-size: var(--axis-size, 10px); }
 
@@ -438,6 +435,10 @@
     border: none; border-radius: 6px; background: transparent; color: var(--ink); opacity: 0.6;
   }
   .kind-filter button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .time-window { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 600; color: var(--muted, #6b6f76); padding: 0 0.5rem; height: 1.95rem; border: 1px solid var(--grid); border-radius: 8px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.08); white-space: nowrap; }
+  .time-window[hidden] { display: none; }
+  .time-window button { font: inherit; border: none; background: transparent; cursor: pointer; color: var(--ink); padding: 0 0.15rem; }
+  .time-window button:hover { color: var(--accent, #7a3b1e); }
   .kind-filter button.active { opacity: 1; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 
   /* retractable sidebar */
@@ -592,7 +593,7 @@
   // initial view: only the people most active with Gadda are drawn (by
   // strength — within a focused period, by contact in that period). Anyone
   // added with the search box is always drawn on top of these.
-  const TOP_N_DEFAULT = Infinity; // everyone is drawn: the page scrolls vertically
+  const TOP_N_DEFAULT = 15;
   let topN = TOP_N_DEFAULT; // null = everyone
   // all-time totals per person (letters: archive tally from mittenti_enriched
   // plus catalogued items, undated included), shown in the
@@ -680,14 +681,15 @@
   let lastSelectedNames = [];
   // row order (see layoutRows): year order on both sides of Gadda, people
   // dipping at the same time on opposite sides
-  // down the page: earliest at the top, latest at the bottom)
-  // rows in date order straight down the page: the first half of Gadda's
-  // life above his line (earliest at the top), the second half below it
+  // rows in date order straight down the page: the first half of the people
+  // drawn above Gadda's line (earliest at the top), the second half below it
   const rowOrder = "timeline";
-  // the graph keeps a fixed row height and scrolls vertically: everyone is
-  // drawn, and the page opens centred on Gadda's line (ROW_PX = screen px per row)
-  const VERTICAL_SCROLL = true, ROW_PX = 42;
-  let stickAxis = () => {};
+  // scrolling up/down slides through time: everyone lined up by the average
+  // date of their contact with Gadda, WINDOW_SIZE of them drawn at a time.
+  // windowStart = null: the usual view (the most active); a number: the
+  // position in that line-up of the first person drawn
+  const WINDOW_SIZE = 15;
+  let windowStart = null, windowInfo = null, windowLineup = [];
   // names in a fixed column on the left, one per row (see pinLabels);
   // NAME_COLUMN_PX is the room left for it at the start of the time axis
   const NAMES_IN_MARGIN = true, NAME_COLUMN_PX = 180;
@@ -751,9 +753,25 @@
     requestAnimationFrame(() => requestAnimationFrame(() => svg.classed("redrawing", false)));
     shownCorrespondents = shownCorrespondents.map(focusWindow);
     const eligible = shownCorrespondents;
+    windowInfo = null;
     if (topN != null && eligible.length > topN) {
-      const ranked = [...eligible].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
-      const keep = new Set(ranked.slice(0, topN).map(d => d.name));
+      let keep;
+      if (windowStart != null) {
+        // the time window: everyone lined up by the average date of their
+        // contact with Gadda (years, or months in the year view); topN of
+        // them drawn, from windowStart on
+        const avg = d => (d.interactions && d.interactions.length ? d3.mean(d.interactions) : Infinity);
+        windowLineup = [...eligible].sort((a, b) => avg(a) - avg(b) || a.name.localeCompare(b.name));
+        windowStart = Math.max(0, Math.min(windowStart, windowLineup.length - topN));
+        const slice = windowLineup.slice(windowStart, windowStart + topN);
+        keep = new Set(slice.map(d => d.name));
+        windowInfo = { from: windowStart + 1, to: windowStart + slice.length, total: windowLineup.length,
+                       t0: avg(slice[0]), t1: avg(slice[slice.length - 1]) };
+      } else {
+        const ranked = [...eligible].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
+        keep = new Set(ranked.slice(0, topN).map(d => d.name));
+        windowLineup = [];
+      }
       shownCorrespondents = eligible.filter(d => keep.has(d.name) || pinnedNames.has(d.name) || [...initialSelected].includes(d.name));
     }
     topNStats = { shown: shownCorrespondents.length, total: eligible.length };
@@ -767,14 +785,11 @@
     gapLimit = timeFocus ? Math.min(baseGapLimit, Math.max(1, Math.round(focusSpan / 10))) : baseGapLimit;
 
     const rowCount = shownCorrespondents.length + 1;
-    let height = Math.max(minHeight, margin.top + margin.bottom + targetRowStep * (rowCount - 1));
+    const height = Math.max(minHeight, margin.top + margin.bottom + targetRowStep * (rowCount - 1));
 
     const yearMin = timeFocus ? timeFocus.start : gadda.birth; // timeline starts at Gadda's birth
     const yearMax = timeFocus ? timeFocus.end : gadda.death;
-    // fixed row height (ROW_PX on screen): the graph is as tall as it needs
-    // and the page scrolls vertically; room is added for the tools row
-    const unitsPerPx = VERTICAL_SCROLL ? targetRowStep / ROW_PX : height / (window.innerHeight - legendSpace());
-    if (VERTICAL_SCROLL) height += TOOLS_ROOM * unitsPerPx;
+    const unitsPerPx = height / (window.innerHeight - legendSpace()); // the legend band is below the graph
     // names in the left column: the time axis starts after it, so at the
     // start nothing is hidden under it (once scrolled, it covers like a
     // frozen column); names on the lines: only a small gutter
@@ -2260,20 +2275,7 @@
       .filter(n => n.tagName !== "clipPath" && !n.classList.contains("label-layer"))
       .forEach(n => n.setAttribute("clip-path", "url(#timeline-clip)"));
     svg.select(".label-layer").raise();
-    if (VERTICAL_SCROLL) {
-      // the year axis stays at the top while the page scrolls vertically:
-      // it moves into a layer of its own, above everything, with a band in
-      // the page colour behind it (and behind the tools row under it)
-      const axisLayer = svg.append("g").attr("class", "axis-layer");
-      axisLayer.append("rect").attr("class", "axis-band")
-        .attr("x", 0).attr("y", 0).attr("width", width)
-        .attr("height", margin.top + (TOOLS_ROOM - 6) * unitsPerPx);
-      const labelsGroup = svg.select(".time-label").node();
-      axisLayer.node().append(svg.select(".time-baseline").node());
-      if (labelsGroup) axisLayer.node().append(labelsGroup.parentNode);
-      stickAxis = () => axisLayer.attr("transform", `translate(0,${window.scrollY * unitsPerPx})`);
-      stickAxis();
-    }
+    if (window.__updateTimeWindow) window.__updateTimeWindow();
   }
 
   // --- year zoom: click a year label on the axis to zoom the graph on
@@ -2370,13 +2372,13 @@
     monthYear = null; monthTables = null; monthStats = new Map();
     applyKind();
   }
-  let castSize = TOP_N_DEFAULT; // people in a year's storyline
+  let castSize = Infinity; // people in a year's storyline: all, so the scroll can reach them
   function castFor(lo, hi) {
     const top = yearPreview(lo, hi).people.slice(0, castSize);
     return { lo, hi, names: new Set(top.map(c => c.name)), count: new Map(top.map(c => [c.name, c.total])) };
   }
   function enterCast(lo, hi, keepSelection) {
-    if (!yearCast || yearCast.lo !== lo || yearCast.hi !== hi) castSize = TOP_N_DEFAULT;
+    if (!yearCast || yearCast.lo !== lo || yearCast.hi !== hi) castSize = Infinity;
     if (!yearCast && !keepSelection) {
       beforeYearCast = { pinned: new Set(pinnedNames), entries: [...searchEntries], selected: [...lastSelectedNames] };
       pinnedNames = new Set(); searchEntries = []; lastSelectedNames = []; searchSelected = new Set();
@@ -2394,6 +2396,7 @@
     pinnedNames = back.pinned; searchEntries = back.entries; lastSelectedNames = back.selected;
   }
   function openYear(year, opts = {}) {
+    windowStart = null; // a new year (or back): the usual view again
     if (year != null && (opts.cast || yearCast)) enterCast(year, year, opts.keepSelection);
     if (year == null) {
       if (activeYear == null) return;
@@ -2406,7 +2409,6 @@
       pxPerYear = back ? back.pxPerYear : BASE_PX_PER_YEAR;
       rerenderKeepingSelection();
       window.scrollTo(back ? back.scrollX : 0, window.scrollY);
-      if (window.__centerOnGadda) window.__centerOnGadda(); // the rows changed: back to Gadda's line
     } else if (yearCast) {
       // the storyline OF that year: its top people, month by month, drawn
       // from that year's records only
@@ -2423,7 +2425,6 @@
       pxPerYear = 1; // the twelve months fit the window
       rerenderKeepingSelection();
       window.scrollTo(0, window.scrollY);
-      if (window.__centerOnGadda) window.__centerOnGadda(); // the rows changed: back to Gadda's line
     } else {
       if (activeYear == null) beforeYearZoom = { pxPerYear, scrollX: window.scrollX };
       activeYear = year;
@@ -2437,7 +2438,6 @@
       pxPerYear = 1; // fit the period to the window
       rerenderKeepingSelection();
       window.scrollTo(0, window.scrollY);
-      if (window.__centerOnGadda) window.__centerOnGadda(); // the rows changed: back to Gadda's line
     }
     pinLabels();
     updateReadout();
@@ -2969,6 +2969,18 @@
   // active first, with their records as the graph's icons (in a year: that
   // year's records); picking a name adds just that person, as the search
   // does. Gone when nobody is left out.
+  // where the time window is: "people 41–55 of 255 · c. 1931–1940", with a
+  // button back to the usual view (the most active)
+  const timeWindowBox = graphTools.append("div").attr("class", "time-window").attr("hidden", "");
+  const timeWindowText = timeWindowBox.append("span");
+  timeWindowBox.append("button").attr("title", "Back to the most active people").attr("aria-label", "Back to the most active people")
+    .text("↺").on("click", () => { windowStart = null; rerenderKeepingSelection(); });
+  window.__updateTimeWindow = () => {
+    if (!windowInfo) { timeWindowBox.attr("hidden", ""); return; }
+    const fmt = t => (monthYear != null ? (MONTH_LABELS[Math.round(t)] || "") : String(Math.round(t)));
+    timeWindowBox.attr("hidden", null);
+    timeWindowText.text(`people ${windowInfo.from}–${windowInfo.to} of ${windowInfo.total} · c. ${fmt(windowInfo.t0)}–${fmt(windowInfo.t1)}`);
+  };
   const discoverBox = graphTools.append("div").attr("class", "research discover").attr("hidden", "");
   const discoverBtn = discoverBox.append("button").attr("class", "research-btn discover-btn")
     .on("click", event => {
@@ -3182,15 +3194,6 @@
   syncLegend();
 
   applyFilter();
-  // open centred on Gadda's line (the page scrolls vertically)
-  function centerOnGadda() {
-    const g = [...document.querySelectorAll(".row")].find(r => r.__data__ && r.__data__.name === "Gadda Carlo Emilio");
-    if (!g) return;
-    const box = g.querySelector(".life").getBoundingClientRect();
-    window.scrollTo(window.scrollX, Math.max(0, window.scrollY + box.top + box.height / 2 - window.innerHeight / 2));
-  }
-  window.__centerOnGadda = centerOnGadda;
-  requestAnimationFrame(centerOnGadda);
 
   // --- reparti: the graphs this one links to (cross-links, download name).
   // Switching between them is done from gadda-browse.html's top tab bar.
@@ -3283,7 +3286,7 @@
   // three ways to choose who is drawn: the most active (default), everyone
   // matching the current filters and year focus, or only your own picks
   viewToggle.append("button").attr("class", "filter-btn").attr("data-mode", "top").text("Most active")
-    .on("click", () => { topN = TOP_N_DEFAULT; setSelectionMode(false); });
+    .on("click", () => { topN = TOP_N_DEFAULT; windowStart = null; setSelectionMode(false); });
   viewToggle.append("button").attr("class", "filter-btn").attr("data-mode", "all").text("Show all")
     .on("click", () => { topN = null; setSelectionMode(false); });
   viewToggle.append("button").attr("class", "filter-btn").attr("data-mode", "custom").text("★ My selection")
@@ -3533,8 +3536,10 @@
   try { startCollapsed = localStorage.getItem(SIDEBAR_KEY) === "1"; } catch (e) { /* storage unavailable */ }
   setSidebar(startCollapsed, startCollapsed);
 
-  // focus mode: a plain vertical wheel/trackpad scroll moves along the
-  // timeline, since there's nothing to scroll vertically anymore.
+  // the wheel: up/down slides the people drawn through time (see
+  // windowStart); one person per WHEEL_STEP_PX of scrolling
+  const WHEEL_STEP_PX = 60;
+  let wheelAcc = 0, wheelPending = false;
   window.addEventListener("wheel", event => {
     // let the sidebar and the drop-down lists (people not drawn, search
     // suggestions, saved views, legend) scroll normally
@@ -3548,10 +3553,30 @@
       zoomBy(Math.exp(-delta * 0.006), event.clientX);
       return;
     }
-    // a plain vertical scroll moves up and down through the people (the page
-    // scrolls vertically); sideways: trackpad, or Shift + wheel
+    // up/down slides through time: earlier people above, later ones below
+    // (sideways along the years: trackpad, or Shift + wheel)
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && !event.shiftKey) {
+      event.preventDefault();
+      if (topN == null || !lastEligible.length || lastEligible.length <= topN) return;
+      wheelAcc += event.deltaY;
+      const steps = Math.trunc(wheelAcc / WHEEL_STEP_PX);
+      if (!steps) return;
+      wheelAcc -= steps * WHEEL_STEP_PX;
+      if (windowStart == null) {
+        // from the usual view: start where the people now drawn sit in time
+        const avg = d => (d.interactions && d.interactions.length ? d3.mean(d.interactions) : Infinity);
+        const lineup = [...lastEligible].sort((a, b) => avg(a) - avg(b) || a.name.localeCompare(b.name));
+        const shownIdx = lineup.map((d, i) => (lastDrawn.has(d.name) ? i : null)).filter(i => i != null);
+        windowStart = Math.round(d3.median(shownIdx) ?? lineup.length / 2) - Math.floor(topN / 2);
+      }
+      windowStart += steps;
+      if (!wheelPending) {
+        wheelPending = true;
+        requestAnimationFrame(() => { wheelPending = false; rerenderKeepingSelection(); });
+      }
+    }
   }, { passive: false });
-  window.addEventListener("scroll", () => { pinLabels(); stickAxis(); updateReadout(); }, { passive: true });
+  window.addEventListener("scroll", () => { pinLabels(); updateReadout(); }, { passive: true });
 </script>
 <script>
   // fold-away sidebar sections: every heading except "Graph" folds its
