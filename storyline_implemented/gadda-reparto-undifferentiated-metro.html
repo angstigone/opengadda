@@ -194,6 +194,8 @@
   /* names drawn on their lines (see "label-layer" in the script) */
   .label-layer .line-label { font-size: var(--label-size, 11px); }
   .label-bg { fill: var(--bg); }
+  .name-column { fill: var(--bg); }
+  .name-column-edge { stroke: var(--grid); stroke-width: 1px; vector-effect: non-scaling-stroke; }
   .time-label { font-size: var(--axis-size, 10px); }
 
   .time-focus-status { font-size: 0.72rem; opacity: 0.7; margin-top: 0.5rem; width: 100%; }
@@ -683,6 +685,9 @@
   // outwards from his line) or "timeline" (the same halves, read straight
   // down the page: earliest at the top, latest at the bottom)
   let rowOrder = "balanced";
+  // names in a fixed column on the left, one per row (see pinLabels);
+  // NAME_COLUMN_PX is the room left for it at the start of the time axis
+  const NAMES_IN_MARGIN = true, NAME_COLUMN_PX = 180;
   // lines in contact come right up to Gadda's, stronger ties closer — see dipYFor
   const dipStyle = "close";
   // when the page last scrolled — hover previews wait until scrolling stops
@@ -764,7 +769,10 @@
     const yearMin = timeFocus ? timeFocus.start : gadda.birth; // timeline starts at Gadda's birth
     const yearMax = timeFocus ? timeFocus.end : gadda.death;
     const unitsPerPx = height / (window.innerHeight - legendSpace()); // the legend band is below the graph
-    margin.left = 16 * unitsPerPx; // names sit on the lines, so only a small gutter
+    // names in the left column: the time axis starts after it, so at the
+    // start nothing is hidden under it (once scrolled, it covers like a
+    // frozen column); names on the lines: only a small gutter
+    margin.left = (NAMES_IN_MARGIN ? NAME_COLUMN_PX : 16) * unitsPerPx;
     width = Math.max(
       (window.innerWidth - document.getElementById("side-panel").offsetWidth) * unitsPerPx,
       margin.left + margin.right + (yearMax - yearMin) * pxPerYear * unitsPerPx
@@ -1211,6 +1219,13 @@
     // outline makes the line break around the text. Labels are drawn in one
     // layer on top, so no other line crosses them.
     const labelLayer = svg.append("g").attr("class", "label-layer");
+    // the names sit in a fixed column on the left, one per row (like a
+    // spreadsheet's frozen first column): a band in the page colour behind
+    // them, with a thin edge, so the lines seem to start where it ends
+    const nameColumn = labelLayer.append("rect").attr("class", "name-column")
+      .attr("y", margin.top).attr("height", height - margin.top).attr("display", NAMES_IN_MARGIN ? null : "none");
+    const nameColumnEdge = labelLayer.append("line").attr("class", "name-column-edge")
+      .attr("y1", margin.top).attr("y2", height - margin.bottom).attr("display", NAMES_IN_MARGIN ? null : "none");
     // label size follows the row spacing so neighbouring names never touch
     const labelPx = Math.max(8, Math.min(12, (Math.abs(yScale.step()) / unitsPerPx) * 0.8));
     svg.style("--label-size", (labelPx * unitsPerPx) + "px");
@@ -1275,7 +1290,23 @@
       const startGap = 2 * pad; // clear of the birth dot at the line's start
       const leftEdge = Math.max(margin.left, window.scrollX * unitsPerPx) + pad;
       const rightEdge = (window.scrollX + window.innerWidth) * unitsPerPx - pad;
+      if (NAMES_IN_MARGIN) {
+        // every name at the window's left edge, at the height of its row,
+        // whatever its line is doing there (a dip, not started yet, ended)
+        const shows = nameFilter();
+        // the column hangs from the window's left edge (the time axis starts
+        // after it, see margin.left), and never ends past where the axis starts
+        const colX = window.scrollX * unitsPerPx;
+        const colW = Math.max(margin.left - pad, d3.max(lineLabels.nodes().filter(n => !shows || shows(n.__data__.name)), n => n.__w + 3 * pad) || 0);
+        nameColumn.attr("x", colX).attr("width", colW);
+        nameColumnEdge.attr("x1", colX + colW).attr("x2", colX + colW);
+      }
       lineLabels.each(function (d) {
+        if (NAMES_IN_MARGIN) {
+          this.__spot = { x: window.scrollX * unitsPerPx + pad, y: y(d.name) };
+          this.__fallback = false;
+          return;
+        }
         const segs = lineShapes.get(d.name) || [];
         this.__spot = null;
         this.__fallback = false;
