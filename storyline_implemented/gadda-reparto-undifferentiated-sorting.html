@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>[life] Gadda — everyone, undifferentiated (255)</title>
+<title>[sorting] Gadda — everyone, undifferentiated (255)</title>
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <style>
   :root {
@@ -435,6 +435,9 @@
     border: none; border-radius: 6px; background: transparent; color: var(--ink); opacity: 0.6;
   }
   .kind-filter button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .sort-switch { gap: 2px; }
+  .sort-switch-label { font-size: 0.7rem; font-weight: 600; opacity: 0.55; padding: 0 0.3rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .sort-switch button { font-size: 0.75rem; }
   .time-window { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 600; color: var(--muted, #6b6f76); padding: 0 0.5rem; height: 1.95rem; border: 1px solid var(--grid); border-radius: 8px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.08); white-space: nowrap; }
   .time-window[hidden] { display: none; }
   .time-window button { font: inherit; border: none; background: transparent; cursor: pointer; color: var(--ink); padding: 0 0.15rem; }
@@ -683,16 +686,18 @@
   // dipping at the same time on opposite sides
   // rows in date order straight down the page: the first half of the people
   // drawn above Gadda's line (earliest at the top), the second half below it
-  const rowOrder = "life";
-  // "life" order: people sorted by their FIRST contact with Gadda; those who
-  // first got in touch before TURNING_YEAR (1940: Gadda moves to Florence) go
-  // above his line, the others below — read straight down the page. In a
-  // year's storyline the divide is the middle of the year (TURNING_MONTH).
-  const TURNING_YEAR = 1940, TURNING_MONTH = 7;
-  // each line is drawn only while the contact lasts: from LINE_LEAD before
-  // the first contact to LINE_LEAD after the last (years; months in a year)
-  const LINE_LEAD = 1.5, LINE_LEAD_MONTHS = 0.5;
-  const firstContact = d => (d.interactions && d.interactions.length ? d3.min(d.interactions) : Infinity);
+  const rowOrder = "timeline";
+  // TEMPORARY comparison (the "Sort by" buttons on the graph): which date of
+  // each person orders the rows (and the scroll through time) —
+  // "average" (mean year of their contacts), "first" (first contact) or
+  // "median" (middle contact). Rows: earliest at the top, first half above
+  // Gadda, second half below; the order is strict (no swaps).
+  let sortKey = "average";
+  const sortDate = d => {
+    const v = d.interactions || [];
+    if (!v.length) return Infinity;
+    return sortKey === "first" ? d3.min(v) : sortKey === "median" ? d3.median(v) : d3.mean(v);
+  };
   // scrolling up/down slides through time: everyone lined up by the average
   // date of their contact with Gadda, WINDOW_SIZE of them drawn at a time.
   // windowStart = null: the usual view (the most active); a number: the
@@ -769,7 +774,7 @@
         // the time window: everyone lined up by the average date of their
         // contact with Gadda (years, or months in the year view); topN of
         // them drawn, from windowStart on
-        const avg = firstContact; // the line-up follows first contact
+        const avg = sortDate; // the scroll's line-up follows the chosen date
         windowLineup = [...eligible].sort((a, b) => avg(a) - avg(b) || a.name.localeCompare(b.name));
         windowStart = Math.max(0, Math.min(windowStart, windowLineup.length - topN));
         const slice = windowLineup.slice(windowStart, windowStart + topN);
@@ -817,7 +822,7 @@
 
     shownCorrespondents.forEach(d => {
       d.barycenter = d.interactions.length
-        ? d.interactions.reduce((sum, yr) => sum + yr, 0) / d.interactions.length
+        ? sortDate(d)            // average, first contact or median (sortKey)
         : (yearMin + yearMax) / 2; // pinned, no contact in a focused period
     });
 
@@ -853,9 +858,8 @@
       }
       return arr;
     }
-    const byBarycenter = refineOrdering(
-      [...shownCorrespondents].sort((a, b) => a.barycenter - b.barycenter)
-    );
+    // strictly by the chosen date (no refinement pass)
+    const byBarycenter = [...shownCorrespondents].sort((a, b) => a.barycenter - b.barycenter || a.name.localeCompare(b.name));
     // --- row layout. 1) optional: rows of the same category kept together
     // (categoryOf; currently not used — null); 2) the list, sorted by year,
     // is split above / below Gadda at the middle; 3) crossing reduction:
@@ -899,16 +903,6 @@
         }
         return side;
       };
-
-      if (rowOrder === "life") {
-        // by first contact, cut at a turning point of Gadda's life (not at
-        // the middle of the list): before it above his line, after it below
-        const sorted = [...list].sort((p, q) => firstContact(p) - firstContact(q) || p.name.localeCompare(q.name));
-        const cut = monthYear != null ? TURNING_MONTH : TURNING_YEAR;
-        const a = sorted.filter(d => firstContact(d) < cut), b = sorted.filter(d => firstContact(d) >= cut);
-        window.__rowCrossings = { mode: "life", before, after: sideCrossings([...a].reverse()) + sideCrossings(b), rows: list.length, above: a.length, below: b.length };
-        return [...a].concat([gadda], b);
-      }
 
       if (rowOrder === "timeline") {
         // straight down the page: the first half (earliest at the very top)
@@ -1168,23 +1162,16 @@
     }
 
     people.forEach(d => {
-      if (d.name === "Gadda Carlo Emilio") {
-        d.frameBirth = monthYear != null ? timeFocus.start : d.birth;
-        d.frameDeath = monthYear != null ? timeFocus.end : d.death;
+      if (monthYear != null) {
+        // year view: everyone drawn shares that year, January to the end
+        d.frameBirth = timeFocus.start;
+        d.frameDeath = timeFocus.end;
         d.diedBeforeGadda = false;
         return;
       }
-      // the line runs only while the contact lasts (a little before the first
-      // contact to a little after the last), never outside the person's life
-      // or the time shown; the × of a death shows only where the line ends
-      // because the person died
-      const lead = monthYear != null ? LINE_LEAD_MONTHS : LINE_LEAD;
-      const inter = d.interactions || [];
-      const lo = monthYear != null ? timeFocus.start : d.birth;
-      const hi = monthYear != null ? timeFocus.end : Math.min(d.death, gadda.death);
-      d.frameBirth = inter.length ? Math.max(lo, d3.min(inter) - lead) : lo;
-      d.frameDeath = inter.length ? Math.min(hi, d3.max(inter) + lead) : hi;
-      d.diedBeforeGadda = monthYear == null && d.death < gadda.death && d.death <= d3.max(inter.length ? inter : [Infinity]) + lead;
+      d.frameBirth = d.birth;
+      d.frameDeath = Math.min(d.death, gadda.death);
+      d.diedBeforeGadda = d.death < gadda.death;
     });
 
     // remembers each line's flat stretches (its own row, or the flat bottom
@@ -2946,6 +2933,19 @@
   d3.select("#search-input").attr("placeholder", "Search a person, work or year…");
   const selClear = graphTools.append("span").attr("class", "sel-chips");
   const kindCtl = graphTools.append("div").attr("class", "kind-filter");
+  // TEMPORARY: compare the dates the rows are sorted by (remove once chosen)
+  const sortCtl = graphTools.append("div").attr("class", "kind-filter sort-switch");
+  sortCtl.append("span").attr("class", "sort-switch-label").text("Sort by");
+  [["average", "Average", "The average year of all their contacts with Gadda"],
+   ["first", "First contact", "The year they first got in touch with Gadda"],
+   ["median", "Median", "The middle year of their contacts (less pulled by bursts of letters)"]].forEach(([k, label, tip]) =>
+    sortCtl.append("button").attr("data-sort", k).attr("title", tip).classed("active", k === sortKey).text(label)
+      .on("click", () => {
+        if (k === sortKey) return;
+        sortKey = k;
+        sortCtl.selectAll("button").classed("active", function () { return this.dataset.sort === k; });
+        rerenderKeepingSelection();
+      }));
   kindSlot.append(document.getElementById("year-zoom-bar")); // same row, so they never overlap
   // the row sits just under the year labels' baseline, wherever a redraw puts it
   function placeGraphTools() {
@@ -3597,7 +3597,7 @@
       wheelAcc -= steps * WHEEL_STEP_PX;
       if (windowStart == null) {
         // from the usual view: start where the people now drawn sit in time
-        const avg = firstContact; // the line-up follows first contact
+        const avg = sortDate; // the scroll's line-up follows the chosen date
         const lineup = [...lastEligible].sort((a, b) => avg(a) - avg(b) || a.name.localeCompare(b.name));
         const shownIdx = lineup.map((d, i) => (lastDrawn.has(d.name) ? i : null)).filter(i => i != null);
         windowStart = Math.round(d3.median(shownIdx) ?? lineup.length / 2) - Math.floor(topN / 2);
