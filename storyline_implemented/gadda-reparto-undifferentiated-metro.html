@@ -700,7 +700,6 @@
   const catOf = name => (categoriaColors[letterCategoria[name]] ? letterCategoria[name] : "__none");
   let clearSelection = () => false; // set by render(): deselects, true if anything was selected
   let deselectPerson = () => {}; // set by render(): deselects one person
-  let metroKey = ""; // the selected people the side-by-side tracks were laid out for
   let focusPerson = () => {}; // set by render(): hover focus while comparing (EXPERIMENT)
   let gaddaViewKept = false; // Gadda's works view (his line clicked), kept across redraws
   let width = 1400;
@@ -1068,18 +1067,15 @@
       return gaddaY - direction * Math.min(offset, distance);
     }
 
-    // metro-style, only while comparing: with two or more people selected,
-    // a selected line's dip depth (above) is the closest it may come to
-    // Gadda; where selected lines would lie on the same stretch at the same
-    // time, each later one moves out to the next free track beside the
-    // others, like lines sharing a track on a metro map — so none of the
-    // people being compared runs hidden behind another. Rows nearer Gadda
-    // get the inner tracks. Everyone else keeps the usual dips. Each
-    // contact (cluster) gets its own track: "name|i" → y.
-    const metroNames = new Set([...initialSelected].filter(n => n !== "Gadda Carlo Emilio"));
-    metroKey = [...metroNames].sort().join("|");
+    // metro-style, for every line: a line's dip depth (above) is the closest
+    // it may come to Gadda; where lines would lie on the same stretch at the
+    // same time, each later one moves out to the next free track beside the
+    // others, like lines sharing a track on a metro map — so no line ever
+    // runs hidden behind another, selected or not. Rows nearer Gadda get the
+    // inner tracks. Each contact (cluster) gets its own track: "name|i" → y.
+    const metroNames = new Set(people.map(d => d.name).filter(n => n !== "Gadda Carlo Emilio"));
     const dipTracks = new Map();
-    if (metroNames.size >= 2) {
+    {
       const TRACK_GAP_PX = 2;
       const items = [];
       people.forEach(d => {
@@ -1939,10 +1935,6 @@
         if (newlySelected.length) scrollToFirstContact(newlySelected);
         lastSelectedNames = [...selected];
         clearTimeout(focusTimer); setFocus(null); // a new selection ends any hover focus
-        // the side-by-side tracks are laid out for the people selected: a
-        // new comparison redraws them (and so does ending one)
-        const nowKey = [...selected].filter(n => n !== "Gadda Carlo Emilio").sort().join("|");
-        if (nowKey !== metroKey && (nowKey.includes("|") || metroKey.includes("|"))) setTimeout(rerenderKeepingSelection);
         if (typeof syncKindCtl === "function") syncKindCtl();
         updateCrossLinks(lastSelectedNames);
         updateReadout();
