@@ -433,6 +433,9 @@
     border: none; border-radius: 6px; background: transparent; color: var(--ink); opacity: 0.6;
   }
   .kind-filter button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .order-switch { gap: 2px; }
+  .order-switch-label { font-size: 0.7rem; font-weight: 600; opacity: 0.55; padding: 0 0.3rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .order-switch button { font-size: 0.75rem; }
   .kind-filter button.active { opacity: 1; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 
   /* retractable sidebar */
@@ -675,7 +678,11 @@
   let lastSelectedNames = [];
   // row order (see layoutRows): year order on both sides of Gadda, people
   // dipping at the same time on opposite sides
-  const rowOrder = "balanced";
+  // TEMPORARY comparison (the "Order" buttons on the graph): "balanced",
+  // "year" (first half of Gadda's life above, second below, time running
+  // outwards from his line) or "timeline" (the same halves, read straight
+  // down the page: earliest at the top, latest at the bottom)
+  let rowOrder = "balanced";
   // lines in contact come right up to Gadda's, stronger ties closer — see dipYFor
   const dipStyle = "close";
   // when the page last scrolled — hover previews wait until scrolling stops
@@ -854,6 +861,14 @@
         }
         return side;
       };
+
+      if (rowOrder === "timeline") {
+        // straight down the page: the first half (earliest at the very top)
+        // above Gadda, the second half below him (earliest next to him)
+        const a = tieSwap(list.slice(0, half)), b = tieSwap(list.slice(half));
+        window.__rowCrossings = { mode: "timeline", before, after: sideCrossings([...a].reverse()) + sideCrossings(b), rows: list.length };
+        return [...a].concat([gadda], b);
+      }
 
       if (rowOrder === "year") {
         // by year: sorted by year, first half above Gadda, second half below
@@ -2844,6 +2859,22 @@
   d3.select("#search-input").attr("placeholder", "Search a person, work or year…");
   const selClear = graphTools.append("span").attr("class", "sel-chips");
   const kindCtl = graphTools.append("div").attr("class", "kind-filter");
+  // TEMPORARY: compare the row orders (remove once one is chosen)
+  const orderCtl = graphTools.append("div").attr("class", "kind-filter order-switch");
+  orderCtl.append("span").attr("class", "order-switch-label").text("Order");
+  [["balanced", "Balanced"], ["year", "By year"], ["timeline", "Timeline"]].forEach(([k, label]) =>
+    orderCtl.append("button").attr("data-order", k).classed("active", k === rowOrder).text(label)
+      .attr("title", {
+        balanced: "Above or below Gadda: whichever crosses fewer lines (the current choice)",
+        year: "First half of Gadda's life above, second half below; time runs outwards from his line",
+        timeline: "First half above, second half below, read straight down the page: earliest at the top",
+      }[k])
+      .on("click", () => {
+        if (k === rowOrder) return;
+        rowOrder = k;
+        orderCtl.selectAll("button").classed("active", function () { return this.dataset.order === k; });
+        rerenderKeepingSelection();
+      }));
   kindSlot.append(document.getElementById("year-zoom-bar")); // same row, so they never overlap
   // the row sits just under the year labels' baseline, wherever a redraw puts it
   function placeGraphTools() {
