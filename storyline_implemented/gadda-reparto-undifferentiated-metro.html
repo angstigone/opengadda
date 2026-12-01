@@ -96,10 +96,6 @@
   .letter-brick { stroke: var(--bg); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
   .letter-brick.picked { stroke: var(--ink); stroke-width: 2; }
   .contact-icon-g { cursor: pointer; }
-  /* EXPERIMENT: hover focus while comparing (see focusPerson) */
-  /* names never fade: you always see who is who */
-  .row.focus-dim .life, .row.focus-dim .life-halo, .year-mark.focus-dim, .contact.focus-dim { opacity: 0.12 !important; }
-  .spread-name { font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; pointer-events: none; }
   text.brick-note { pointer-events: none; }
   .brick-note, .bn-link { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; }
   .brick-note .bn-date { font-weight: 700; }
@@ -700,7 +696,6 @@
   const catOf = name => (categoriaColors[letterCategoria[name]] ? letterCategoria[name] : "__none");
   let clearSelection = () => false; // set by render(): deselects, true if anything was selected
   let deselectPerson = () => {}; // set by render(): deselects one person
-  let focusPerson = () => {}; // set by render(): hover focus while comparing (EXPERIMENT)
   let gaddaViewKept = false; // Gadda's works view (his line clicked), kept across redraws
   let width = 1400;
   const margin = { top: 40, right: 40, bottom: 30, left: 170 }; // axis sits on top
@@ -730,10 +725,6 @@
     return clusters;
   }
 
-  const tierCount = 4;
-  const quantizeToTier = d3.scaleQuantize()
-    .domain([0, 1])
-    .range(d3.range(tierCount).map(i => (i + 1) / tierCount));
 
   const TOOLS_ROOM = 52; // screen px kept free under the axis for the search row
   function render(shownCorrespondents, initialSelected = []) {
@@ -845,10 +836,13 @@
       const half = Math.ceil(list.length / 2);
       const before = sideCrossings(list.slice(0, half)) + sideCrossings(list.slice(half));
 
-      // neighbouring rows whose years are tied — at most TIE_YEARS apart —
-      // swap when that makes their lines cross less; chronology is untouched
+      // strictly barycentric (user's choice, 2026-12-01): rows keep their
+      // order by average date, with no swaps. The swap rule below (neighbours
+      // at most TIE_YEARS apart swap when their lines cross less) is kept,
+      // switched off: to turn it back on, use tieSwapRule in place of tieSwap.
       const TIE_YEARS = 1;
-      const tieSwap = side => {   // side: rows from Gadda outward
+      const tieSwap = side => side;
+      const tieSwapRule = side => {   // side: rows from Gadda outward
         for (let pass = 0, changed = true; changed && pass < 40; pass++) {
           changed = false;
           for (let i = 0; i < side.length - 1; i++) {
@@ -986,12 +980,9 @@
     function strengthFor(d) {
       return d.name === "Gadda Carlo Emilio" ? 1 : rescaleWeight(d.weight ?? 1);
     }
-    const minL = 25, maxL = 75;
+    // colour = the person's category only (strength is shown by thickness alone)
     function shadeFor(d) {
-      if (d.name === "Gadda Carlo Emilio") return gaddaColor;
-      const hcl = d3.hcl(colorFor(d.name));
-      hcl.l = maxL - strengthFor(d) * (maxL - minL);
-      return hcl.formatHex();
+      return d.name === "Gadda Carlo Emilio" ? gaddaColor : colorFor(d.name);
     }
     // Gadda's own line is the spine of the graph: thicker than any other
     // line and fully opaque (see .gadda-life), so it always stands out
@@ -1050,19 +1041,19 @@
       const rowY = y(d.name);
       const direction = rowY < gaddaY ? 1 : -1;
       const distance = Math.abs(rowY - gaddaY);
-      // air and tier band have a minimum size on SCREEN (3 px / 12 px), so in
-      // dense, shrunk views lines still stop visibly short of Gadda's line
-      // and their strength tiers stay distinguishable
+      // the air has a minimum size on SCREEN (3 px), so in dense, shrunk
+      // views lines still stop visibly short of Gadda's line
       const air = Math.max(DIP_AIR, 3 * unitsPerPx);
-      const tierBand = Math.max(maxGap, 12 * unitsPerPx);
       const gaddaEdge = strokeWidthFor(gadda) / 2 + air;
       let offset;
       if (dipStyle === "lanes") {
         const lane = Math.abs(rowIndex.get(d.name) - gaddaIndex) - 1;   // 0 = nearest row
         offset = gaddaEdge + laneWidth * (lane + 0.5);
       } else {
-        const w = quantizeToTier(rescaleWeight(d.weight ?? 1));
-        offset = gaddaEdge + (strokeWidthFor(d) + haloExtra) / 2 + tierBand * (1 - w);
+        // a dip only means "in contact": every line comes as close to Gadda
+        // as it can, whatever its strength (thickness shows that); where lines
+        // meet, the metro tracks below set them side by side
+        offset = gaddaEdge + (strokeWidthFor(d) + haloExtra) / 2;
       }
       return gaddaY - direction * Math.min(offset, distance);
     }
@@ -1833,28 +1824,6 @@
     // month, dips at the same depth) would hide each other: their marks —
     // icons, bar, stack — are set side by side instead, centred on the
     // year, in row order. Only the shown (selected) marks move.
-    // EXPERIMENT (metro file only): hover to focus. While two or more people
-    // are being compared, resting the mouse on one of them — their line,
-    // name, icons, bars, contact, or their chip at the top — keeps that
-    // person (and Gadda) at full strength and fades the others. Nothing
-    // moves or zooms; leaving brings everyone back.
-    let focusTimer = null;
-    function setFocus(name) {
-      // only the other people being compared fade; everyone else stays as is
-      svg.selectAll(".row, .year-mark, .contact, .line-label")
-        .classed("focus-dim", d => !!name && !!d && d.name !== name && d.name !== "Gadda Carlo Emilio" && selected.has(d.name));
-    }
-    const comparing = () => [...selected].filter(n => n !== "Gadda Carlo Emilio").length >= 2;
-    focusPerson = name => {
-      clearTimeout(focusTimer);
-      if (!name) { focusTimer = setTimeout(() => setFocus(null), 80); return; }
-      if (!comparing() || !selected.has(name)) return;
-      focusTimer = setTimeout(() => setFocus(name), 150); // only after the mouse rests
-    };
-    [rows, yearMarkG, contactG, lineLabels].forEach(sel => sel
-      .on("mouseenter.focus", (event, d) => focusPerson(d.name))
-      .on("mouseleave.focus", () => focusPerson(null)));
-    const NAME_MIN_PX = 80; // px per year (per month in the year view) needed for the names
     function spreadMarks() {
       const shown = svg.selectAll(".year-mark")
         .filter(d => (selectedContact ? d.cluster === selectedContact : selected.has(d.name))).data();
@@ -1884,47 +1853,6 @@
         const s = shift.get(d.name + "|" + d.year);
         return s ? `translate(${s},0)` : null;
       });
-      // side by side, the icons could read as one person's: each gets the
-      // person's surname, in their colour, at the outer end of their bar
-      // or stack (their own side of Gadda). Only with room for it (zoomed
-      // in, as in the year view); a name that would sit on another steps
-      // out to the next free line.
-      svg.selectAll(".spread-name").remove();
-      if ((x(yearMin + 1) - x(yearMin)) / unitsPerPx < NAME_MIN_PX) return;
-      const surname = (name, group) => {
-        const w = name.split(" ");
-        const shared = group.some(o => o !== name && o.split(" ")[0] === w[0]);
-        return w.length > 2 && (shared || w[0] === "Gadda" || /^(De|Di|Da|Del|Della|La|Lo|Le)$/.test(w[0])) ? w[0] + " " + w[1] : w[0];
-      };
-      const shownNames = [...new Set([...shift.keys()].map(k => k.split("|")[0]))];
-      const LINE = 11 * unitsPerPx, PAD = 3 * unitsPerPx;
-      const labels = [...shift.keys()].map(k => {
-        const [name, yr] = k.split("|");
-        const year = +yr;
-        const gs = svg.selectAll(".year-mark").filter(d => d.name === name && d.year === year).nodes();
-        const boxes = gs.map(g => g.getBBox());
-        const top = d3.min(boxes, b => b.y), bottom = d3.max(boxes, b => b.y + b.height);
-        const cx = (d3.min(boxes, b => b.x) + d3.max(boxes, b => b.x + b.width)) / 2;
-        const dir = gs[0].__data__.dipY < gaddaY ? -1 : 1;
-        const t = d3.select(gs[0]).append("text").attr("class", "spread-name")
-          .attr("x", cx).attr("text-anchor", "middle").attr("dominant-baseline", "central")
-          .attr("font-size", 9 * unitsPerPx)
-          .attr("stroke-width", 3 * unitsPerPx)
-          .attr("fill", colorFor(name))
-          .text(surname(name, shownNames));
-        const w = t.node().getBBox().width;
-        const at = cx + shift.get(k);
-        return { t, dir, end: dir < 0 ? top : bottom, x0: at - w / 2 - PAD, x1: at + w / 2 + PAD };
-      }).sort((a, b) => a.x0 - b.x0);
-      const taken = [];
-      labels.forEach(l => {
-        let y = l.end + l.dir * (PAD + LINE / 2);
-        const hits = y0 => taken.some(o => o.x0 < l.x1 && l.x0 < o.x1 && Math.abs(o.y - y0) < LINE);
-        while (hits(y)) y += l.dir * LINE;
-        l.y = y;
-        taken.push(l);
-        l.t.attr("y", y);
-      });
     }
     function applyHighlight() {
       gaddaViewKept = gaddaOnlyMode;
@@ -1934,7 +1862,6 @@
         const newlySelected = [...selected].filter(n => !lastSelectedNames.includes(n) && n !== "Gadda Carlo Emilio");
         if (newlySelected.length) scrollToFirstContact(newlySelected);
         lastSelectedNames = [...selected];
-        clearTimeout(focusTimer); setFocus(null); // a new selection ends any hover focus
         if (typeof syncKindCtl === "function") syncKindCtl();
         updateCrossLinks(lastSelectedNames);
         updateReadout();
@@ -2533,8 +2460,6 @@
         .attr("class", "pinned-chip")
         .style("--chip", e => e.color)
         .text(e => e.label)
-        .on("mouseenter", (event, e) => focusPerson(e.names[0]))
-        .on("mouseleave", () => focusPerson(null))
         .on("click", (event, e) => {
           searchEntries = searchEntries.filter(o => o.key !== e.key);
           const still = new Set(searchEntries.flatMap(o => o.names));
@@ -2907,9 +2832,7 @@
         .style("--chip", n => personColor(n))
         .attr("title", "Deselect (Esc deselects everyone)")
         .text(n => `\u2715 ${n}`)
-        .on("click", (event, n) => deselectPerson(n))
-        .on("mouseenter", (event, n) => focusPerson(n))
-        .on("mouseleave", () => focusPerson(null));
+        .on("click", (event, n) => deselectPerson(n));
     kindFor = names.join("|");
     syncKindButtons();
   }
