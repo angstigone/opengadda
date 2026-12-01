@@ -1376,12 +1376,19 @@
           return;
         }
         if (!n.__spot) return;
-        let sy = n.__spot.y, box = boxOf(n, sy), ok = !clashes(box);
-        // a name that meets another waits where its line comes back from
-        // the dip (a fixed spot on the line, so it doesn't jump around while
-        // scrolling); only if that's taken too does it slide along the line
-        // a name that meets another isn't moved (so names never slide
-        // sideways): it's hidden, and shows when its line is hovered or selected
+        // a name that would sit on another one isn't hidden: it moves to its
+        // person's own row (where the line rests outside its dips), and if
+        // that's taken too, to the nearest free height just above or below
+        // (away from Gadda first). Only with no free place at all is it hidden.
+        const rowY = y(n.__data__.name);
+        const away = rowY < gaddaY ? -1 : 1;
+        const tries = [n.__spot.y, rowY];
+        for (let k = 1; k <= 3; k++) tries.push(rowY + away * k * labelBoxH, rowY - away * k * labelBoxH);
+        let sy = n.__spot.y, box = boxOf(n, sy), ok = false;
+        for (const t of tries) {
+          const b = boxOf(n, t);
+          if (!clashes(b)) { sy = t; box = b; ok = true; break; }
+        }
         n.setAttribute("x", n.__spot.x);
         n.setAttribute("y", sy);
         n.__box.setAttribute("x", n.__spot.x - 3 * unitsPerPx);
