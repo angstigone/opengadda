@@ -435,6 +435,9 @@
     border: none; border-radius: 6px; background: transparent; color: var(--ink); opacity: 0.6;
   }
   .kind-filter button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .thick-switch { gap: 2px; }
+  .thick-switch-label { font-size: 0.7rem; font-weight: 600; opacity: 0.55; padding: 0 0.3rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .thick-switch button { font-size: 0.75rem; }
   .time-window { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 600; color: var(--muted, #6b6f76); padding: 0 0.5rem; height: 1.95rem; border: 1px solid var(--grid); border-radius: 8px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.08); white-space: nowrap; }
   .time-window[hidden] { display: none; }
   .time-window button { font: inherit; border: none; background: transparent; cursor: pointer; color: var(--ink); padding: 0 0.15rem; }
@@ -541,9 +544,21 @@
   // this graph: catalogued letters + annotated library books + publications
   // on him (log-scaled, so the busiest few don't flatten everyone else). It
   // picks the 15 most active people shown at first and sets line thickness.
-  const recordsWith = d => (letterDates[d.name] || []).length + (libraryBooks[d.name] || []).length + (secondaryWorks[d.name] || []).length;
-  const maxRecords = d3.max(allCorrespondents, recordsWith) || 1;
-  allCorrespondents.forEach(d => { d.records = recordsWith(d); d.weight = Math.log1p(d.records) / Math.log1p(maxRecords); });
+  // activeness = the person's dated records with Gadda: letters (both
+  // directions, every one with a year), annotated library books and
+  // publications on him; the inventory totals don't count. It picks the 15
+  // most active people and sets the thickness.
+  // TEMPORARY comparison (the "Thickness" buttons): "log" compresses the
+  // big counts, "linear" keeps them proportional (twice the letters, twice
+  // the extra thickness)
+  let thicknessScale = "log";
+  const datedLetters = d => (letterDates[d.name] || []).length + (libraryBooks[d.name] || []).length + (secondaryWorks[d.name] || []).length;
+  const toWeight = (n, max) => (thicknessScale === "log" ? Math.log1p(n) / Math.log1p(max || 1) : n / (max || 1));
+  function computeWeights() {
+    const max = d3.max(allCorrespondents, datedLetters) || 1;
+    allCorrespondents.forEach(d => { d.records = datedLetters(d); d.weight = toWeight(d.records, max); });
+  }
+  computeWeights();
   // contact years = only the years with an actual record (a letter sent or
   // received, a book, a publication). The archive's date_range interval
   // (mittenti_enriched) no longer adds years of its own.
@@ -576,7 +591,10 @@
     // months, and strength = how many records the person has that year
     if (monthYear != null) {
       const m = monthStats.get(d.name);
-      return { ...d, interactions: m ? m.units : [], weight: m ? Math.log1p(m.count) : 0 };
+      // in a year: that year's records — letters, books, publications (log or
+      // linear, see thicknessScale)
+      const n = m ? m.count : 0;
+      return { ...d, interactions: m ? m.units : [], weight: thicknessScale === "log" ? Math.log1p(n) : n };
     }
     if (!timeFocus) return d;
     const all = d.interactions || [];
@@ -2370,7 +2388,7 @@
     allCorrespondents.forEach(d => {
       const units = [...(years[d.name] || []), ...(books[d.name] || []).map(b => b.year), ...(works[d.name] || []).map(w => w.year)];
       const count = (flow[d.name] || []).length + (books[d.name] || []).length + (works[d.name] || []).length;
-      if (count) monthStats.set(d.name, { units: [...new Set(units)].sort((a, b) => a - b), count });
+      if (count) monthStats.set(d.name, { units: [...new Set(units)].sort((a, b) => a - b), count, letters: (flow[d.name] || []).length });
     });
     applyKind();
   }
@@ -2920,6 +2938,19 @@
   d3.select("#search-input").attr("placeholder", "Search a person, work or year…");
   const selClear = graphTools.append("span").attr("class", "sel-chips");
   const kindCtl = graphTools.append("div").attr("class", "kind-filter");
+  // TEMPORARY: compare log and linear thickness (remove once chosen)
+  const thickCtl = graphTools.append("div").attr("class", "kind-filter thick-switch");
+  thickCtl.append("span").attr("class", "thick-switch-label").text("Thickness");
+  [["log", "Log", "Big counts compressed: differences among the smaller correspondences stay visible"],
+   ["linear", "Linear", "Proportional: twice the records, twice the extra thickness"]].forEach(([k, label, tip]) =>
+    thickCtl.append("button").attr("data-thick", k).attr("title", tip).classed("active", k === thicknessScale).text(label)
+      .on("click", () => {
+        if (k === thicknessScale) return;
+        thicknessScale = k;
+        thickCtl.selectAll("button").classed("active", function () { return this.dataset.thick === k; });
+        computeWeights();
+        rerenderKeepingSelection();
+      }));
   kindSlot.append(document.getElementById("year-zoom-bar")); // same row, so they never overlap
   // the row sits just under the year labels' baseline, wherever a redraw puts it
   function placeGraphTools() {
