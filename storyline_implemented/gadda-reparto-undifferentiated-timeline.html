@@ -820,9 +820,12 @@
     const x = d3.scaleLinear().domain([yearMin, yearMax]).range([margin.left, width - margin.right]);
     zoomState = { x, unitsPerPx, marginLR: margin.left + margin.right };
 
-    const rescaleWeight = shownCorrespondents.length
-      ? d3.scaleLinear().domain(d3.extent(shownCorrespondents, d => d.weight)).range([0, 1])
-      : () => 1;
+    // thickness on ONE fixed scale: from no records up to the most active
+    // person of the whole graph (of that year, in a year's storyline) — not
+    // stretched over the people on screen, so a line keeps its thickness in
+    // any window of the scroll through time
+    const maxWeight = d3.max(eligible, d => d.weight) || 1;
+    const rescaleWeight = d3.scaleLinear().domain([0, maxWeight]).range([0, 1]).clamp(true);
 
     shownCorrespondents.forEach(d => {
       d.barycenter = d.interactions.length

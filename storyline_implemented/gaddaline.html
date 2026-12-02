@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaddaLine — OpenGadda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  GaddaLine — introduction and short tutorial (a canvas to fill).
+
+  How to fill it:
+  - Every dashed box marked "FILL" is a placeholder: replace the whole
+    <div class="fill">…</div> (or <p class="fill">…</p>) with your text.
+  - Every dashed image box (<figure class="shot">) is a screenshot slot:
+    replace the <div class="shot-slot">…</div> inside it with
+      <img src="images/your-file.png" alt="what the picture shows">
+    and keep (or edit) the <figcaption> under it.
+  - The button "Open the GaddaLine" links to the graph
+    (gadda-reparto-undifferentiated-activity.html, in this same folder).
+  - Search this file for FILL to find every place to write.
+-->
+<style>
+:root {
+  --ink: #1a1814;
+  --paper: #f5f0e8;
+  --paper2: #ede8dc;
+  --accent: #7a3b1e;
+  --accent-light: #c8794a;
+  --muted: #7a7268;
+  --border: #c8bfaa;
+  --white: #fdfaf5;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: 'EB Garamond', Georgia, serif; background: var(--paper); color: var(--ink); line-height: 1.55; }
+a { color: var(--accent); }
+
+/* top bar, as on the rest of the site */
+nav {
+  position: sticky; top: 0; z-index: 10; height: 52px;
+  display: flex; align-items: center; gap: 2rem; padding: 0 2.5rem;
+  background: var(--ink); border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.brand { font-size: 22px; font-style: italic; color: var(--white); text-decoration: none; }
+.brand em { color: var(--accent-light); }
+nav .toc { display: flex; gap: 1.5rem; margin-left: auto; }
+nav .toc a { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.65); text-decoration: none; }
+nav .toc a:hover { color: var(--white); }
+
+/* title area */
+.hero { background: var(--ink); color: var(--white); padding: 4.5rem 2.5rem 3.5rem; }
+.hero-inner { max-width: 980px; margin: 0 auto; }
+.eyebrow { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent-light); margin-bottom: 0.8rem; }
+.hero h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); font-weight: 400; font-style: italic; line-height: 1.05; }
+.hero h1 em { color: var(--accent-light); }
+.hero .lead { margin-top: 1.1rem; max-width: 640px; font-size: 1.25rem; color: rgba(253,250,245,0.82); }
+.hero .lead.fill { color: var(--muted); } /* the placeholder box is light: dark hint text */
+.hero .actions { margin-top: 2rem; display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.btn { display: inline-block; font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; padding: 0.8rem 1.3rem; border-radius: 3px; }
+.btn-primary { background: var(--accent-light); color: var(--ink); }
+.btn-primary:hover { background: var(--white); }
+.btn-ghost { border: 1px solid rgba(253,250,245,0.35); color: var(--white); }
+.btn-ghost:hover { border-color: var(--white); }
+.hero .shot { margin-top: 2.5rem; }
+
+/* the live preview of the GaddaLine: a window onto the real graph; full
+   screen (or, where full screen isn't available, the whole window) to use it */
+.live { position: relative; margin-top: 2.5rem; height: 440px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(253,250,245,0.25); background: var(--white); }
+.live iframe { display: block; width: 100%; height: 100%; border: 0; }
+.live-cover { position: absolute; inset: 0; border: 0; background: transparent; cursor: zoom-in; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1.2rem; }
+.live-cover span { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--white); background: rgba(26,24,20,0.82); padding: 0.55rem 0.9rem; border-radius: 3px; opacity: 0; transition: opacity 0.2s; }
+.live-cover:hover span, .live-cover:focus-visible span { opacity: 1; }
+.live-full { position: absolute; bottom: 14px; left: 14px; z-index: 2; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; border: 0; border-radius: 3px; padding: 0.5rem 0.75rem; background: var(--ink); color: var(--white); cursor: pointer; opacity: 0.88; }
+.live-full:hover { opacity: 1; }
+.live.is-full { height: 100vh; border-radius: 0; border: 0; }
+.live.is-full .live-cover { display: none; }
+.live.is-max { position: fixed; inset: 0; z-index: 100; }
+.hero .shot-slot { min-height: 320px; border-color: rgba(253,250,245,0.3); color: rgba(253,250,245,0.6); background: rgba(253,250,245,0.04); }
+
+/* sections */
+main { max-width: 980px; margin: 0 auto; padding: 0 2.5rem 4rem; }
+section { padding-top: 3.5rem; scroll-margin-top: 60px; }
+section > h2 { font-size: 2rem; font-weight: 400; font-style: italic; }
+.section-num { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 0.3rem; }
+section > .intro { margin-top: 0.8rem; max-width: 720px; }
+
+/* placeholders: dashed, clearly "to fill" */
+.fill {
+  border: 1.5px dashed var(--border); border-radius: 4px; background: var(--white);
+  padding: 0.9rem 1rem; color: var(--muted); font-style: italic; margin-top: 0.8rem;
+}
+.fill::before { content: "FILL · "; font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.14em; color: var(--accent); }
+figure.shot { margin-top: 1rem; }
+.shot-slot {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 200px; padding: 1rem; border: 1.5px dashed var(--border); border-radius: 4px;
+  background: var(--paper2); color: var(--muted); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.06em;
+}
+figure.shot img { display: block; width: 100%; border-radius: 4px; border: 1px solid var(--border); }
+figure.shot figcaption { margin-top: 0.4rem; font-size: 0.95rem; color: var(--muted); font-style: italic; }
+
+/* "how to read it": one card per element of the graph */
+.legend-grid { margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.card { background: var(--white); border: 1px solid var(--border); border-radius: 4px; padding: 1.1rem 1.1rem 1.2rem; }
+.card h3 { font-size: 1.25rem; font-weight: 500; display: flex; align-items: center; gap: 0.6rem; }
+.card .sample { flex: 0 0 auto; width: 46px; height: 26px; }
+.card .shot-slot { min-height: 110px; }
+
+/* tutorial steps */
+.steps { list-style: none; margin-top: 1.5rem; counter-reset: step; }
+.step { display: grid; grid-template-columns: 3rem 1fr 1fr; gap: 1.2rem; padding: 1.4rem 0; border-top: 1px solid var(--border); counter-increment: step; }
+.step::before { content: counter(step); font-size: 2.2rem; font-style: italic; color: var(--accent); line-height: 1; }
+.step h3 { font-size: 1.3rem; font-weight: 500; }
+.step .fill { margin-top: 0.5rem; }
+.step figure.shot { margin-top: 0; }
+.step .shot-slot { min-height: 170px; }
+.tip { margin-top: 0.6rem; font-family: 'DM Mono', monospace; font-size: 11.5px; color: var(--muted); }
+.tip b { color: var(--accent); font-weight: 500; }
+
+/* closing call to action */
+.cta { margin-top: 3.5rem; padding: 2.2rem; background: var(--ink); color: var(--white); border-radius: 4px; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; }
+.cta p { font-size: 1.4rem; font-style: italic; }
+
+footer { border-top: 1px solid var(--border); padding: 1.5rem 2.5rem; text-align: center; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
+
+@media (max-width: 760px) {
+  nav { padding: 0 1rem; gap: 1rem; }
+  nav .toc { display: none; }
+  .hero { padding: 3rem 1rem 2.5rem; }
+  main { padding: 0 1rem 3rem; }
+  .step { grid-template-columns: 2.2rem 1fr; }
+  .step figure.shot { grid-column: 2; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="brand" href="../code_updated/index.html">Open<em>Gadda</em></a>
+  <div class="toc">
+    <a href="#what">What it is</a>
+    <a href="#read">How to read it</a>
+    <a href="#tutorial">Tutorial</a>
+    <a href="#sources">Sources</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">OpenGadda · visualisation</div>
+    <h1>Gadda<em>Line</em></h1>
+    <!-- FILL: one or two sentences presenting the GaddaLine -->
+    <p class="lead fill">One or two sentences: what the GaddaLine shows, in plain words (e.g. Gadda's life as a line, and the people who crossed it).</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="gadda-reparto-undifferentiated-activity.html">Open the GaddaLine →</a>
+      <a class="btn btn-ghost" href="#tutorial">How to use it</a>
+    </div>
+    <!-- the GaddaLine itself, live: a preview here; click it (or the button)
+         to open it full screen and use it; Esc brings it back -->
+    <div class="live" id="live">
+      <iframe src="gadda-reparto-undifferentiated-activity.html" title="GaddaLine" loading="lazy"></iframe>
+      <button class="live-cover" type="button" aria-label="Open the GaddaLine full screen"><span>⤢ Click to explore full screen</span></button>
+      <button class="live-full" type="button">⤢ Full screen</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <section id="what">
+    <span class="section-num">01</span>
+    <h2>What it is</h2>
+    <!-- FILL: what the GaddaLine is and why it exists -->
+    <div class="fill">What the GaddaLine is: a "storyline" of Gadda's relationships — his life as the black line in the middle, every correspondent as a line of their own coming close to his whenever they are in contact.</div>
+    <div class="fill">Why it exists / what it lets you see that the lists of records don't (who was close to Gadda when, how relationships began, overlapped, ended).</div>
+    <div class="fill">What it is built from: the dated letters, the annotated books in Gadda's library and the publications about him — one record, one moment.</div>
+  </section>
+
+  <section id="read">
+    <span class="section-num">02</span>
+    <h2>How to read it</h2>
+    <p class="intro">Each element of the graph means one thing. <!-- FILL (optional): an introductory sentence of your own --></p>
+    <div class="legend-grid">
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26"><line x1="2" y1="13" x2="44" y2="13" stroke="#222" stroke-width="7" stroke-linecap="round"/></svg>Gadda's line</h3>
+        <!-- FILL -->
+        <div class="fill">The black line in the middle: Gadda's life, from 1893 to 1973.</div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26"><line x1="2" y1="13" x2="44" y2="13" stroke="#a9827a" stroke-width="4" stroke-linecap="round"/></svg>A person's line</h3>
+        <!-- FILL -->
+        <div class="fill">Every other line is a person (or an institution). Above Gadda: the first part of his life; below: the second. The most active sit closest to him.</div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26"><path d="M2 5 H12 C17 5 17 21 23 21 C29 21 29 5 34 5 H44" fill="none" stroke="#a9827a" stroke-width="3"/><line x1="2" y1="24" x2="44" y2="24" stroke="#222" stroke-width="3"/></svg>A dip</h3>
+        <!-- FILL -->
+        <div class="fill">When a line bends down to Gadda's, that person and Gadda are in contact in those years (a letter, a book, a publication).</div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26"><line x1="2" y1="7" x2="44" y2="7" stroke="#a9827a" stroke-width="2"/><line x1="2" y1="19" x2="44" y2="19" stroke="#a9827a" stroke-width="7"/></svg>Thickness</h3>
+        <!-- FILL -->
+        <div class="fill">How much is on record between that person and Gadda: the thicker, the more dated records.</div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26"><line x1="2" y1="5" x2="44" y2="5" stroke="#6b2a1e" stroke-width="4"/><line x1="2" y1="13" x2="44" y2="13" stroke="#c060a8" stroke-width="4"/><line x1="2" y1="21" x2="44" y2="21" stroke="#2e8b57" stroke-width="4"/></svg>Colour</h3>
+        <!-- FILL -->
+        <div class="fill">The kind of relationship: literary contacts, family, friends, publishers… (see the legend in the graph).</div>
+      </div>
+
+      <div class="card">
+        <h3><svg class="sample" viewBox="0 0 46 26" fill="none" stroke="#7a3b9e" stroke-width="1.6"><rect x="4" y="7" width="14" height="11" rx="1.5"/><path d="M4 8 l7 5 l7-5"/><rect x="26" y="3" width="4" height="20" fill="#7a3b9e" stroke="none"/><rect x="34" y="11" width="4" height="12" fill="#222" stroke="none"/></svg>Icons and bars</h3>
+        <!-- FILL -->
+        <div class="fill">On a selected person's line: an icon for each kind of contact (envelope = letter, book, pen = publication) and bars counting them — clicked, a bar opens into one brick per record.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="tutorial">
+    <span class="section-num">03</span>
+    <h2>Tutorial</h2>
+    <p class="intro">A few steps to get started. <!-- FILL (optional): an introductory sentence of your own --></p>
+    <ol class="steps">
+
+      <li class="step">
+        <div>
+          <h3>Look at the whole picture</h3>
+          <!-- FILL -->
+          <div class="fill">What you see when you open it: the most active people around Gadda, the first part of his life above, the second below.</div>
+          <p class="tip"><b>Tip</b> · scroll sideways (trackpad, or Shift + wheel) to move through the years; Fit shows his whole life.</p>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · opening view</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Find a person</h3>
+          <!-- FILL -->
+          <div class="fill">Type a name in the search box at the top (or a year, or a work); pick it from the list.</div>
+          <p class="tip"><b>Tip</b> · the people button shows everyone not drawn right now.</p>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · searching a name</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Select and compare</h3>
+          <!-- FILL -->
+          <div class="fill">Click a line to select that person: their icons and bars appear, the others fade. Click more lines to compare them side by side.</div>
+          <p class="tip"><b>Tip</b> · Esc, or the ✕ on a name chip, deselects.</p>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · two people selected</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Show only one kind of record</h3>
+          <!-- FILL -->
+          <div class="fill">The SHOW switch in the top bar keeps only letters, only books or only publications.</div>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · the SHOW switch</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Discover the less active people</h3>
+          <!-- FILL -->
+          <div class="fill">Scroll up over the upper half to bring in the less active people of the first part of Gadda's life; scroll down over the lower half for the second part.</div>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · after scrolling the upper half</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Open a year</h3>
+          <!-- FILL -->
+          <div class="fill">Click a year on the axis (or search it) to see that year month by month, with the people active in it.</div>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · a year, month by month</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Open the records</h3>
+          <!-- FILL -->
+          <div class="fill">Click a bar to open it into bricks, one per record; hover a brick for its date and description, and follow the link to its page on OpenGadda.</div>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · bricks and a record's note</div></figure>
+      </li>
+
+      <li class="step">
+        <div>
+          <h3>Save what you found</h3>
+          <!-- FILL -->
+          <div class="fill">The camera saves a picture of the graph; Research keeps the views you want to come back to, and exports their records.</div>
+        </div>
+        <figure class="shot"><div class="shot-slot">Screenshot · Research panel</div></figure>
+      </li>
+
+    </ol>
+  </section>
+
+  <section id="sources">
+    <span class="section-num">04</span>
+    <h2>Sources and data</h2>
+    <!-- FILL -->
+    <div class="fill">Where the data come from (the OpenGadda sections: Epistolario, Biblioteca, Bibliografia secondaria) and what is counted: only records with a specific date.</div>
+    <div class="fill">Limits worth knowing (e.g. the letters described one by one are a part of Gadda's whole correspondence; people with very few records may be missing from the opening view).</div>
+  </section>
+
+  <section id="credits">
+    <span class="section-num">05</span>
+    <h2>Credits and how to cite</h2>
+    <!-- FILL -->
+    <div class="fill">Who made the GaddaLine, project, institution, date.</div>
+    <div class="fill">How to cite it.</div>
+  </section>
+
+  <div class="cta">
+    <p>Ready to explore?</p>
+    <a class="btn btn-primary" href="gadda-reparto-undifferentiated-activity.html">Open the GaddaLine →</a>
+  </div>
+
+</main>
+
+<footer>OpenGadda · GaddaLine</footer>
+
+<script>
+  // the live preview: full screen on click (or, without the Fullscreen API,
+  // the whole browser window); Esc or the button brings it back
+  (function () {
+    const live = document.getElementById("live");
+    const btn = live.querySelector(".live-full");
+    const canFull = !!(live.requestFullscreen || live.webkitRequestFullscreen);
+    const isOpen = () => live.classList.contains("is-full");
+    function setOpen(on) {
+      live.classList.toggle("is-full", on);
+      btn.textContent = on ? "✕ Exit full screen" : "⤢ Full screen";
+      if (on) live.querySelector("iframe").focus();
+    }
+    function open() {
+      if (canFull) (live.requestFullscreen || live.webkitRequestFullscreen).call(live);
+      else { live.classList.add("is-max"); document.body.style.overflow = "hidden"; setOpen(true); }
+    }
+    function close() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { live.classList.remove("is-max"); document.body.style.overflow = ""; setOpen(false); }
+    }
+    live.querySelector(".live-cover").addEventListener("click", open);
+    btn.addEventListener("click", () => (isOpen() ? close() : open()));
+    ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () =>
+      setOpen(!!(document.fullscreenElement || document.webkitFullscreenElement))));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && live.classList.contains("is-max")) close(); });
+  })();
+</script>
+
+</body>
+</html>
