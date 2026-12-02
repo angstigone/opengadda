@@ -2454,8 +2454,8 @@
     svg.select(".label-layer").raise();
     slideHalf();
     if (window.__syncReset) window.__syncReset();
-    // after a scroll step, the rows of the half that moved glide one row into
-    // place instead of jumping: they're drawn one row back, then slide
+    // after a scroll step, the half that changed fades in (it doesn't slide:
+    // see below)
     function slideHalf() {
       const sl = slide;
       slide = null;
@@ -2480,10 +2480,14 @@
       const labels = svg.selectAll(".label-layer .line-label").filter(d => d && inHalf(d.name)).nodes();
       const labelNodes = labels.flatMap(n => (n.__box ? [n.__box, n] : [n]));
       if (labelNodes.length) groups.push(wrap(labelNodes, labelNodes[0].parentNode, labelNodes[0]));
+      // no sliding: a line gliding by a row moved towards Gadda's line and
+      // looked as if it crossed into the other half. The half that changed
+      // just fades in quickly in its new arrangement instead.
+      void off;
       groups.filter(Boolean).forEach(g => d3.select(g)
-        .attr("transform", `translate(0,${off})`)
-        .transition().duration(180).ease(d3.easeCubicOut)
-        .attr("transform", "translate(0,0)"));
+        .style("opacity", 0.25)
+        .transition().duration(170).ease(d3.easeCubicOut)
+        .style("opacity", 1));
     }
   }
 
