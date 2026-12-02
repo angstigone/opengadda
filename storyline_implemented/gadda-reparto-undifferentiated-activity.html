@@ -1315,7 +1315,8 @@
         d.diedBeforeGadda = false;
         return;
       }
-      d.frameBirth = d.birth;
+      // the graph is Gadda's life: nobody's line starts before his birth (1893)
+      d.frameBirth = Math.max(d.birth, gadda.birth);
       d.frameDeath = Math.min(d.death, gadda.death);
       d.diedBeforeGadda = d.death < gadda.death;
     });
@@ -1345,16 +1346,23 @@
       const clusters = clusterInteractions(d.interactions);
       const lineStart = Math.min(d.frameBirth, d.interactions[0]);
       const lineEnd = d.frameDeath;
-      const points = [[x(lineStart), rowY]];
+      // a contact running into either end of the graph (or of the person's
+      // line) keeps the line next to Gadda there: no straight jump up or down
+      // at the edge, where there's no room to curve back to the row
+      const points = [];
       clusters.forEach((cluster, ci) => {
         const first = cluster[0];
         const last = cluster[cluster.length - 1];
         const trackY = dipTracks.get(d.name + "|" + ci) ?? dipY;
-        points.push([x(Math.max(lineStart, first - reach)), rowY]);
+        if (first - reach > lineStart) {
+          if (!points.length) points.push([x(lineStart), rowY]);
+          points.push([x(first - reach), rowY]);
+        } else if (!points.length) points.push([x(lineStart), trackY]);
         cluster.forEach(yr => points.push([x(yr), trackY]));
-        points.push([x(Math.min(lineEnd, last + reach)), rowY]);
+        if (last + reach < lineEnd) points.push([x(last + reach), rowY]);
+        else points.push([x(lineEnd), trackY]);
       });
-      points.push([x(lineEnd), rowY]);
+      if (points[points.length - 1][0] < x(lineEnd) - 1e-6) points.push([x(lineEnd), rowY]);
       return shapePath(d, points, true);
     }
 
@@ -1378,6 +1386,9 @@
 
     rows.append("circle")
       .attr("class", "pt")
+      // a birth dot only for people born during Gadda's life (the others were
+      // already alive in 1893: their line simply begins there, like his)
+      .attr("display", d => (d.name !== "Gadda Carlo Emilio" && monthYear == null && d.birth < gadda.birth ? "none" : null))
       .attr("fill", d => colorFor(d.name))
       .attr("cx", d => x(d.frameBirth))
       .attr("cy", d => y(d.name))
@@ -2433,7 +2444,7 @@
     // first) stays unclipped; everything drawn after it is clipped.
     svg.append("clipPath").attr("id", "timeline-clip")
       .append("rect")
-        .attr("x", x(yearMin) - 6).attr("y", 0)
+        .attr("x", x(yearMin)).attr("y", 0)
         .attr("width", width).attr("height", height);
     const svgKids = [...svg.node().children];
     const axisIdx = svgKids.findIndex(n => n.querySelector && n.querySelector(".time-label"));
@@ -3801,10 +3812,10 @@
       const gRow = [...document.querySelectorAll(".row")].find(r => r.__data__ && r.__data__.name === "Gadda Carlo Emilio");
       const gBox = gRow && gRow.querySelector(".life").getBoundingClientRect();
       const overTop = gBox ? event.clientY < gBox.top + gBox.height / 2 : true;
-      // one direction per half: the upper half only goes further up (scrolling
-      // up), the lower half only further down (scrolling down); the other
-      // direction does nothing (↺ in the bar goes back to the most active)
-      if ((overTop && steps > 0) || (!overTop && steps < 0)) return;
+      // each half scrolls in both directions, within its OWN list: away from
+      // Gadda brings in less active people, back towards him returns to the
+      // most active and stops there (offTop / offBottom never go below 0), so
+      // nobody ever passes from one half to the other
       const before = overTop ? offTop : offBottom;
       const nE = Math.ceil(lastEligible.length / 2), nL = lastEligible.length - nE;
       if (overTop) offTop = Math.max(0, Math.min(nE - ROWS_TOP, offTop - steps));
