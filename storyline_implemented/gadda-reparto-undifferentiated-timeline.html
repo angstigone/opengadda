@@ -551,7 +551,7 @@
   // TEMPORARY comparison (the "Thickness" buttons): "log" compresses the
   // big counts, "linear" keeps them proportional (twice the letters, twice
   // the extra thickness)
-  let thicknessScale = "log";
+  let thicknessScale = "linear"; // the user leans to linear (2026-12-02)
   const datedLetters = d => (letterDates[d.name] || []).length + (libraryBooks[d.name] || []).length + (secondaryWorks[d.name] || []).length;
   const toWeight = (n, max) => (thicknessScale === "log" ? Math.log1p(n) / Math.log1p(max || 1) : n / (max || 1));
   function computeWeights() {
