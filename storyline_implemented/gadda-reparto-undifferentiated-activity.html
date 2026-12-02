@@ -540,13 +540,56 @@
   .app-bar .kind-filter button { opacity: 0.9; }
   .app-bar .kind-filter button[data-kind="all"] svg { stroke: var(--white); }
   .app-bar .research-btn svg { stroke: currentColor; }
+  /* the search box: a light field with dark text, clearly legible on the black bar */
   .graph-tools .search-box input, .app-bar .search-box input {
-    background: rgba(253,250,245,0.08); border-color: rgba(253,250,245,0.18); color: var(--white);
+    background: var(--white); border-color: var(--white); color: var(--ink); font-size: 1.05rem;
   }
-  .app-bar .search-box input::placeholder { color: rgba(253,250,245,0.5); }
-  .graph-tools .search-box input:focus { border-color: var(--accent-light); }
+  .app-bar .search-box input::placeholder { color: var(--muted); opacity: 1; }
+  .graph-tools .search-box input:focus { border-color: var(--accent-light); box-shadow: 0 0 0 2px rgba(200,121,74,0.35) !important; }
+  /* the lists that open from the bar (suggestions, snapshot panel) are light:
+     dark text, not the bar's white */
+  .app-bar .search-suggestions, .app-bar .research-panel { color: var(--ink); }
+  .app-bar .search-suggestion, .app-bar .search-suggestion * { color: inherit; }
+  .app-bar .search-suggestion .sg-head, .app-bar .sge-extra { color: var(--muted); }
   /* the chips of the people selected stay light, so their coloured names read */
   .app-bar .sel-clear, .app-bar .pinned-chip { background: var(--white); }
+
+  /* gesture cues: small animated hints shown on opening; each one goes away
+     (and stays away) once that gesture has been used */
+  .cue {
+    position: fixed; z-index: 58; pointer-events: none;
+    display: flex; align-items: center; gap: 0.55rem;
+    padding: 0.38rem 0.75rem 0.38rem 0.55rem; border-radius: 999px;
+    background: rgba(26,24,20,0.82); color: #f5f0e8;
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.02em;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+    opacity: 0; transition: opacity 0.6s ease;
+  }
+  .cue.on { opacity: 1; }
+  .cue b { font-weight: 500; color: #fff; }
+  .cue .cue-txt span { color: #c8bfaa; }
+  .cue-top, .cue-bottom { left: calc((var(--side-w) + 100vw) / 2); transform: translateX(-50%); }
+  .cue-top { top: calc(var(--appbar-h) + 44px); }
+  .cue-bottom { bottom: calc(var(--legend-h, 0px) + 18px); }
+  .cue-x { right: 16px; top: 50%; transform: translateY(-50%); flex-direction: column; text-align: center; max-width: 150px; border-radius: 14px; padding: 0.55rem 0.7rem; }
+  .cue svg { flex: 0 0 auto; overflow: visible; max-width: none; }
+  .cue svg[viewBox="0 0 14 20"] { width: 14px; height: 20px; }
+  .cue svg[viewBox="0 0 10 14"] { width: 10px; height: 14px; }
+  .cue svg[viewBox="0 0 34 12"] { width: 34px; height: 12px; }
+  .cue .mouse { fill: none; stroke: #f5f0e8; stroke-width: 1.3; }
+  .cue .wheel { fill: #c8794a; }
+  .cue .arr { fill: none; stroke: #c8794a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cue-top .wheel { animation: cueWheelUp 1.6s ease-in-out infinite; }
+  .cue-bottom .wheel { animation: cueWheelDown 1.6s ease-in-out infinite; }
+  .cue-top .arr { animation: cueUp 1.6s ease-in-out infinite; }
+  .cue-bottom .arr { animation: cueDown 1.6s ease-in-out infinite; }
+  .cue-x .arr { animation: cueSide 2s ease-in-out infinite; }
+  @keyframes cueWheelUp { 0%,100% { transform: translateY(2px); opacity: 1; } 50% { transform: translateY(-2px); opacity: 0.4; } }
+  @keyframes cueWheelDown { 0%,100% { transform: translateY(-2px); opacity: 1; } 50% { transform: translateY(2px); opacity: 0.4; } }
+  @keyframes cueUp { 0% { transform: translateY(3px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+  @keyframes cueDown { 0% { transform: translateY(-3px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(4px); opacity: 0; } }
+  @keyframes cueSide { 0%,100% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+  @media (prefers-reduced-motion: reduce) { .cue * { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -1595,8 +1638,15 @@
       .join("text")
         .attr("class", "cutoff")
         .attr("fill", d => colorFor(d.name))
+        // ON the line, where it ends: if the person died while in contact
+        // with Gadda, the line is in a dip there, not on its row
         .attr("x", d => x(d.frameDeath))
-        .attr("y", d => y(d.name))
+        .attr("y", d => {
+          const path = rows.filter(r => r.name === d.name).select(".life").node();
+          if (!path) return y(d.name);
+          const end = path.getPointAtLength(path.getTotalLength());
+          return end.y;
+        })
         .attr("text-anchor", "middle")
         .attr("dominant-baseline", "central")
         .text("×");
@@ -2457,8 +2507,12 @@
     // after a scroll step, the half that changed fades in (it doesn't slide:
     // see below)
     function slideHalf() {
-      const sl = slide;
+      // scrolling swaps the people instantly: no slide, no fade (the user's
+      // choice, 2026-12-02); each half changes only its own people
       slide = null;
+      return;
+      // eslint-disable-next-line no-unreachable
+      const sl = null;
       if (!sl) return;
       const inHalf = name => name !== "Gadda Carlo Emilio" && (sl.half === "top" ? earlyNames.has(name) : !earlyNames.has(name));
       const off = sl.dir * rowStep; // drawn where they were, then glide to the new place
@@ -3827,13 +3881,19 @@
       // the rows of that half glide (only if something actually moved; at the
       // ends of a list the next drawing clamps the change away)
       if ((overTop ? offTop : offBottom) !== before) slide = { half: overTop ? "top" : "bottom", dir: steps };
+      if ((overTop ? offTop : offBottom) !== before && window.__cueUsed) window.__cueUsed(overTop ? "top" : "bottom");
       if (!wheelPending) {
         wheelPending = true;
         requestAnimationFrame(() => { wheelPending = false; rerenderKeepingSelection(); });
       }
     }
   }, { passive: false });
-  window.addEventListener("scroll", () => { pinLabels(); updateReadout(); }, { passive: true });
+  window.__canSlide = () => topN != null && lastEligible.length > topN;
+  let lastScrollX = window.scrollX;
+  window.addEventListener("scroll", () => {
+    pinLabels(); updateReadout();
+    if (Math.abs(window.scrollX - lastScrollX) > 20 && window.__cueUsed) window.__cueUsed("x");
+  }, { passive: true });
 </script>
 <script>
   // fold-away sidebar sections: every heading except "Graph" folds its
@@ -3869,6 +3929,35 @@
       });
     });
   });
+</script>
+<div class="cue cue-top" id="cue-top" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 13V2M1 5.5 5 1.5 9 5.5"/></svg><span class="cue-txt"><b>Scroll up</b> <span>· less active people of the first part of Gadda's life</span></span></div>
+<div class="cue cue-bottom" id="cue-bottom" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 1v11M1 8.5 5 12.5 9 8.5"/></svg><span class="cue-txt"><b>Scroll down</b> <span>· less active people of the second part</span></span></div>
+<div class="cue cue-x" id="cue-x" aria-hidden="true"><svg width="34" height="12" viewBox="0 0 34 12"><path class="arr" d="M5 2 1 6l4 4M1 6h32M29 2l4 4-4 4"/></svg><span class="cue-txt"><b>Shift + scroll</b><br><span>or swipe sideways · move through the years</span></span></div>
+<script>
+  // gesture cues: shown on opening; each disappears once its gesture is used
+  // and is remembered in this browser (so they don't come back every visit)
+  (function () {
+    const KEY = "gaddaline-cues-used";
+    let used = {};
+    try { used = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { used = {}; }
+    const ids = { top: "cue-top", bottom: "cue-bottom", x: "cue-x" };
+    const el = k => document.getElementById(ids[k]);
+    function canShow(k) {
+      if (used[k]) return false;
+      if (k === "x") return document.documentElement.scrollWidth > window.innerWidth + 4;
+      return !window.__canSlide || window.__canSlide();
+    }
+    function sync() { Object.keys(ids).forEach(k => { const e = el(k); if (e) e.classList.toggle("on", canShow(k)); }); }
+    window.__cueUsed = function (k) {
+      if (used[k]) return;
+      used[k] = true;
+      try { localStorage.setItem(KEY, JSON.stringify(used)); } catch (e) { /* this visit only */ }
+      const e = el(k); if (e) e.classList.remove("on");
+    };
+    window.__cueSync = sync;
+    window.addEventListener("load", () => setTimeout(sync, 400));
+    window.addEventListener("resize", () => setTimeout(sync, 300));
+  })();
 </script>
 </body>
 </html>
