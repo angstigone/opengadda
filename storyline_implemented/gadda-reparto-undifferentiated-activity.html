@@ -299,6 +299,8 @@
   .app-bar .bar-sep { width: 1px; height: 24px; background: var(--grid); flex: 0 0 1px; }
   .app-bar .bar-spacer { flex: 1 1 auto; }
   .app-bar .bar-hidden { display: none !important; }
+  .app-bar .bar-reset[hidden] { display: none; }
+  .app-bar .bar-reset .research-btn { font-size: 15px; line-height: 1; }
   .search-suggestions:empty { display: none; } /* no stray border under the search box when there's nothing to suggest */
 
   .graph-tools .year-zoom-bar { position: static; transform: none; }
@@ -684,7 +686,7 @@
   // initial view: only the people most active with Gadda are drawn (by
   // strength — within a focused period, by contact in that period). Anyone
   // added with the search box is always drawn on top of these.
-  const TOP_N_DEFAULT = 15;
+  const TOP_N_DEFAULT = 11; // people drawn at once (6 above Gadda, 5 below): fewer rows, more room each
   let topN = TOP_N_DEFAULT; // null = everyone
   // all-time totals per person (letters: archive tally from mittenti_enriched
   // plus catalogued items, undated included), shown in the
@@ -745,16 +747,19 @@
   // takes the colour of their correspondent category (from the Letters graph,
   // else mittenti_enriched.json's tipologia). People with no letters get
   // NO_LETTERS_COLOR.
+  // the categories in OpenGadda's earthy palette (the site's accent brown,
+  // its section blue and green, ochre, plum, slate, warm greys); every pair
+  // at least ΔE 21 apart, all clearly apart from Gadda's ink line
   const categoriaColors = {
-    "Contatti letterari": "#612013",
-    "Familiari": "#B53190",
-    "Amici": "#2e8b57",
-    "Editori, riviste e quotidiani": "#31B5B5",
-    "Compagni di guerra e di prigionia": "#9a7b1c",
-    "Ingegneria e divulgazione tecnica": "#138d90",
-    "Varia": "#8a8a8a",
+    "Contatti letterari": "#7a3b1e",                 // OpenGadda brown (the site's accent)
+    "Familiari": "#a14a6e",                          // plum-rose
+    "Amici": "#4a7a43",                              // moss green
+    "Editori, riviste e quotidiani": "#2e5c8a",      // ink blue
+    "Compagni di guerra e di prigionia": "#a5822e",  // ochre
+    "Ingegneria e divulgazione tecnica": "#3f7f80",  // slate teal
+    "Varia": "#8c8374",                              // warm grey (the site's muted text)
   };
-  const NO_LETTERS_COLOR = "#b4b8be";
+  const NO_LETTERS_COLOR = "#c3baa9";                // beige grey (the site's borders)
   const letterCategoria = {"Ambrosi Paolo": "Familiari", "Amicucci Ermanno": "Contatti letterari", "Anceschi Luciano": "Contatti letterari", "Angelini Cesare": "Contatti letterari", "Angioletti Giovanni Battista": "Contatti letterari", "Antonini Giacomo": "Contatti letterari", "Antonini Gianni": "Contatti letterari", "Arbasino Alberto": "Contatti letterari", "Ardigò Fausto": "Contatti letterari", "Bacchelli Riccardo": "Contatti letterari", "Baldacci Luigi": "Contatti letterari", "Baldini Antonio": "Contatti letterari", "Ballo Ferdinando": "Editori, riviste e quotidiani", "Banti Anna": "Contatti letterari", "Bassani Giorgio": "Contatti letterari", "Benedetti Arrigo": "Contatti letterari", "Berenson Bernard": "Contatti letterari", "Bertolucci Attilio": "Contatti letterari", "Betocchi Carlo": "Contatti letterari", "Betti Ugo": "Compagni di guerra e di prigionia", "Bigongiari Piero": "Contatti letterari", "Bilenchi Romano": "Contatti letterari", "Binni Walter": "Contatti letterari", "Bo Carlo": "Contatti letterari", "Bocelli Arnaldo": "Contatti letterari", "Boggio Marzet Albino": "Compagni di guerra e di prigionia", "Bollati Giulio": "Contatti letterari", "Bompiani Valentino": "Editori, riviste e quotidiani", "Bonalumi Louis": "Contatti letterari", "Bonsanti Alessandro": "Contatti letterari", "Calvino Italo": "Varia", "Camerino Aldo": "Contatti letterari", "Caretti Lanfranco": "Contatti letterari", "Carocci Alberto": "Contatti letterari", "Cavallari Alberto": "Contatti letterari", "Cecchi Emilio": "Contatti letterari", "Cecchi Pieraccini Leonetta": "Varia", "Chiara Piero": "Contatti letterari", "Citati Pietro": "Contatti letterari", "Contini Gianfranco": "Amici", "Dal Fabbro Beniamino": "Contatti letterari", "De Giorgi Elsa": "Contatti letterari", "De Grada Raffaele": "Contatti letterari", "De Robertis Giuseppe": "Contatti letterari", "Debenedetti Giacomo": "Contatti letterari", "Dell'Arco Mario": "Contatti letterari", "Devoto Giacomo": "Contatti letterari", "Einaudi Giulio": "Contatti letterari", "Falqui Enrico": "Contatti letterari", "Ferretti Gian Carlo": "Contatti letterari", "Filippini Felice": "Contatti letterari", "Fiorentini Felice": "Ingegneria e divulgazione tecnica", "Flores Enrico": "Contatti letterari", "Fornasini Emilio": "Familiari", "Fornasini Gandolfi Anita": "Familiari", "Franchi Raffaello": "Contatti letterari", "Fratelli Armando": "Contatti letterari", "Fruttero Carlo": "Varia", "Gadda Ambrosi Clara": "Familiari", "Gadda Belloni Luisa": "Familiari", "Gadda Conti Piero": "Familiari", "Gadda Enrico": "Familiari", "Gadda Fornasini Emilia": "Familiari", "Gargiulo Alfredo": "Contatti letterari", "Garzanti Livio": "Editori, riviste e quotidiani", "Gobbi Ambrogio": "Amici", "Gorni Guglielmo": "Contatti letterari", "Guarnieri Silvio": "Contatti letterari", "Guglielmi Angelo": "Contatti letterari", "Landolfi Tommaso": "Contatti letterari", "Lehr Adele": "Familiari", "Lehr Carlo": "Familiari", "Lehr luigia": "Familiari", "Linati Carlo": "Contatti letterari", "Longhi Roberto": "Contatti letterari", "Loria Arturo": "Contatti letterari", "Lucia Rodocanachi": "Contatti letterari", "Lunetta Mario": "Varia", "Luzi Mario": "Contatti letterari", "Manzini Gianna": "Contatti letterari", "Martinetti Piero": "Contatti letterari", "Martini Quinto": "Contatti letterari", "Mattioli Raffaele": "Varia", "Messina Francesco": "Contatti letterari", "Mondadori Alberto": "Editori, riviste e quotidiani", "Montale Eugenio": "Contatti letterari", "Natoli Glauco": "Contatti letterari", "Notari Umberto": "Contatti letterari", "Pancrazi Pietro": "Contatti letterari", "Parise Goffredo": "Contatti letterari", "Parronchi Alessandro": "Contatti letterari", "Pasolini Pier Paolo": "Contatti letterari", "Pasquali Giorgio": "Contatti letterari", "Penna Sandro": "Amici", "Pestelli Leo": "Contatti letterari", "Petrocchi Giorgio": "Contatti letterari", "Picchi Mario": "Varia", "Piccioni Leone": "Contatti letterari", "Piovene Guido": "Contatti letterari", "Pratolini Vasco": "Contatti letterari", "Punzo Giorgio": "Varia", "Ramat Silvio": "Contatti letterari", "Rigoni Stern Mario": "Contatti letterari", "Rodocanachi Lucia": "Contatti letterari", "Rodocanachi Paolo": "Varia", "Roscioni Gian Carlo": "Contatti letterari", "Rosina Tito": "Varia", "Rossi Franco": "Ingegneria e divulgazione tecnica", "Russo Luigi": "Contatti letterari", "Santi Piero": "Contatti letterari", "Sassella Stefano": "Compagni di guerra e di prigionia", "Semenza Carlo": "Amici", "Sereni Vittorio": "Varia", "Seroni Adriano": "Contatti letterari", "Siciliano Enzo": "Contatti letterari", "Solmi Sergio": "Contatti letterari", "Squarcia Francesco": "Contatti letterari", "Tecchi Bonaventura": "Compagni di guerra e di prigionia", "Traverso Leone": "Contatti letterari", "Ulivi Ferruccio": "Contatti letterari", "Ungaretti Giuseppe": "Contatti letterari", "Valeri Diego": "Contatti letterari", "Valeri Manera Mario": "Contatti letterari", "Valgimigli Manara": "Contatti letterari", "Veronesi Giulia": "Contatti letterari", "Vicari Giambattista": "Contatti letterari", "Vigevani Alberto": "Contatti letterari", "Vigolo Giorgio": "Contatti letterari", "Vigorelli Giancarlo": "Contatti letterari", "Vita Finzi Paolo": "Contatti letterari", "Vittorini Elio": "Contatti letterari", "Weaver William": "Contatti letterari", "Zampa Giorgio": "Contatti letterari"};
   // who wrote to whom, per person and year: [letters from them to Gadda,
   // letters from Gadda to them] (from the Letters graph's letterFlow)
@@ -792,7 +797,7 @@
   // (+1 = scrolled down: the rows of that half move up one row; -1 = scrolled
   // up: they move down one row); used once by the next drawing
   let slide = null;
-  const ROWS_TOP = 8, ROWS_BOTTOM = 7;
+  const ROWS_TOP = 6, ROWS_BOTTOM = 5; // rows on each side (more room per line than 8 + 7)
   // scrolling up/down slides through time: everyone lined up by the average
   // date of their contact with Gadda, WINDOW_SIZE of them drawn at a time.
   // windowStart = null: the usual view (the most active); a number: the
@@ -1402,7 +1407,7 @@
     const nameColumnEdge = labelLayer.append("line").attr("class", "name-column-edge")
       .attr("y1", margin.top).attr("y2", height - margin.bottom).attr("display", NAMES_IN_MARGIN ? null : "none");
     // label size follows the row spacing so neighbouring names never touch
-    const labelPx = Math.max(8, Math.min(12, (Math.abs(yScale.step()) / unitsPerPx) * 0.8));
+    const labelPx = Math.max(8, Math.min(14, (Math.abs(yScale.step()) / unitsPerPx) * 0.8)); // names up to 14 px
     svg.style("--label-size", (labelPx * unitsPerPx) + "px");
     // the year axis gets the same treatment: a constant on-screen size
     svg.style("--axis-size", (11 * unitsPerPx) + "px");
@@ -2437,6 +2442,7 @@
       .forEach(n => n.setAttribute("clip-path", "url(#timeline-clip)"));
     svg.select(".label-layer").raise();
     slideHalf();
+    if (window.__syncReset) window.__syncReset();
     // after a scroll step, the rows of the half that moved glide one row into
     // place instead of jumping: they're drawn one row back, then slide
     function slideHalf() {
@@ -3705,6 +3711,16 @@
     // button and the Research (saved views) button; the snapshot stays
     if (discover) discover.classList.add("bar-hidden");
     if (others[0]) others[0].classList.add("bar-hidden");
+    // ↺ back to the most active of both halves (only there once you've scrolled)
+    const reset = el("div", "research bar-reset");
+    const resetBtn = el("button", "research-btn", "↺");
+    resetBtn.type = "button";
+    resetBtn.title = resetBtn.ariaLabel = "Back to the most active people";
+    resetBtn.addEventListener("click", () => { offTop = 0; offBottom = 0; windowStart = null; rerenderKeepingSelection(); });
+    reset.appendChild(resetBtn);
+    reset.hidden = true;
+    others.splice(1, 0, reset);
+    window.__syncReset = () => { reset.hidden = !(offTop > 0 || offBottom > 0); };
     const group = (label, node) => { const g = el("div", "bar-group"); g.append(el("span", "bar-label", label), node); return g; };
     const parts = [search, pinned, chips, el("span", "bar-sep"), group("Show", kind),
                    yearBar, el("span", "bar-spacer"), discover, ...others].filter(Boolean);
@@ -3785,6 +3801,10 @@
       const gRow = [...document.querySelectorAll(".row")].find(r => r.__data__ && r.__data__.name === "Gadda Carlo Emilio");
       const gBox = gRow && gRow.querySelector(".life").getBoundingClientRect();
       const overTop = gBox ? event.clientY < gBox.top + gBox.height / 2 : true;
+      // one direction per half: the upper half only goes further up (scrolling
+      // up), the lower half only further down (scrolling down); the other
+      // direction does nothing (↺ in the bar goes back to the most active)
+      if ((overTop && steps > 0) || (!overTop && steps < 0)) return;
       const before = overTop ? offTop : offBottom;
       const nE = Math.ceil(lastEligible.length / 2), nL = lastEligible.length - nE;
       if (overTop) offTop = Math.max(0, Math.min(nE - ROWS_TOP, offTop - steps));
