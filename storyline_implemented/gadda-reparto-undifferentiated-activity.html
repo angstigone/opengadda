@@ -1567,7 +1567,23 @@
           const sx = Math.max(leftEdge, lineX0);
           spot = { x: sx, y: lineYAt(d, sx + this.__w / 2) ?? spot.y };
           this.__fallback = true;
-        }
+          // other places ON the line, in case that one is taken: the start of
+          // each flat stretch in view (its row or the bottom of a dip), then
+          // steps along the line, left to right
+          const cands = [];
+          const maxX = Math.min(lineX1, rightEdge) - this.__w;
+          segs.forEach(s => {
+            const cx = Math.max(s.x0 + startGap, sx);
+            if (cx <= maxX && s.x1 - cx >= need) cands.push({ x: cx, y: s.y });
+          });
+          const step = 24 * unitsPerPx;
+          for (let cx = sx + step; cx <= maxX; cx += step) {
+            const cy = lineYAt(d, cx + this.__w / 2);
+            if (cy != null) cands.push({ x: cx, y: cy });
+          }
+          cands.sort((a, b) => a.x - b.x);
+          this.__cands = cands;
+        } else this.__cands = [];
         this.__spot = spot;
       });
       // no two names may overlap: Gadda's first, then the stronger tie. A
@@ -1590,19 +1606,18 @@
           return;
         }
         if (!n.__spot) return;
-        // a name that would sit on another one isn't hidden: it moves to its
-        // person's own row (where the line rests outside its dips), and if
-        // that's taken too, to the nearest free height just above or below
-        // (away from Gadda first). Only with no free place at all is it hidden.
-        const rowY = y(n.__data__.name);
-        const away = rowY < gaddaY ? -1 : 1;
-        const tries = [n.__spot.y, rowY];
-        for (let k = 1; k <= 3; k++) tries.push(rowY + away * k * labelBoxH, rowY - away * k * labelBoxH);
-        let sy = n.__spot.y, box = boxOf(n, sy), ok = false;
+        // a name always stays ON its own line: if its place is taken by
+        // another name, it slides along the line (next flat stretch, then
+        // further right) to the first free place. Only with no free place
+        // on the visible line at all is it hidden.
+        const tries = [n.__spot, ...(n.__cands || [])];
+        let spot = n.__spot, sy = spot.y, box = boxOf(n, sy), ok = false;
         for (const t of tries) {
-          const b = boxOf(n, t);
-          if (!clashes(b)) { sy = t; box = b; ok = true; break; }
+          n.__spot = t;
+          const b = boxOf(n, t.y);
+          if (!clashes(b)) { spot = t; sy = t.y; box = b; ok = true; break; }
         }
+        n.__spot = spot;
         n.setAttribute("x", n.__spot.x);
         n.setAttribute("y", sy);
         n.__box.setAttribute("x", n.__spot.x - 3 * unitsPerPx);
