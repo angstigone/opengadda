@@ -255,6 +255,11 @@ nav a.nav-cat:hover { color: var(--cat-color); }
   font-family: 'EB Garamond', serif; font-size: 11px; color: var(--ink);
   white-space: normal; max-width: 240px; margin-top: 6px; font-style: italic;
 }
+/* Opera chips: the sigla opens to the work's full title on hover, as in the cards */
+.opera-chip .tag-full { display:none; font-family:'EB Garamond',serif; font-style:italic; font-size:12px; letter-spacing:0; text-transform:none; }
+.opera-chip .tag-full::before { content:' · '; font-style:normal; opacity:0.6; }
+.opera-chip:hover { border-color:#2596be !important; }
+.opera-chip:hover .tag-full { display:inline; }
 </style>
 </head>
 <body>
@@ -539,12 +544,16 @@ function normalizeCitazione(s) {
   return s;
 }
 
+// sigla → work, for the full title shown on the Opera chips
+let SIGLE_TITLES = {};
 Promise.all([
   fetch('items.json').then(r => r.json()),
   fetch('destinatari.json').then(r => r.json()).catch(() => []),
   fetch('people_authority.json').then(r => r.json()).catch(() => ({})),
   fetch('venues_authority.json').then(r => r.json()).catch(() => ({})),
-]).then(([data, destinatari, peopleAuthority, venueAuthority]) => {
+  fetch('sigle_gadda.json').then(r => r.json()).catch(() => ({})),
+]).then(([data, destinatari, peopleAuthority, venueAuthority, sigle]) => {
+  SIGLE_TITLES = (sigle && sigle.sigle) || {};
   const DEST_BY_SIGLA = {};
   destinatari.forEach(d => { if (d.sigla) DEST_BY_SIGLA[d.sigla] = d; });
   ALL_DATA = data;
@@ -1149,7 +1158,7 @@ if (!item) {
       const themeChips = letterThemes.length
         ? ' ' + letterThemes.map(t =>
             `<span style="display:inline-flex;align-items:center;gap:3px;margin:0 4px 4px 0">` +
-              `<a href="epistolario.html?theme=${encodeURIComponent(t)}" style="display:inline-block;background:#fdfaf5;color:#2596be;padding:2px 8px;border-radius:3px;font-family:'DM Mono',monospace;font-size:10px;text-decoration:none;letter-spacing:0.05em;border:1px solid #c8bfaa">${t}</a>` +
+              `<a href="epistolario.html?theme=${encodeURIComponent(t)}" class="opera-chip" style="display:inline-block;background:#fdfaf5;color:#2596be;padding:2px 8px;border-radius:3px;font-family:'DM Mono',monospace;font-size:10px;text-decoration:none;letter-spacing:0.05em;border:1px solid #c8bfaa">${t}${SIGLE_TITLES[t] && SIGLE_TITLES[t].titolo_completo ? `<span class="tag-full">${SIGLE_TITLES[t].titolo_completo}</span>` : ''}</a>` +
               `<a href="search.html?q=${encodeURIComponent(t)}" title="Cerca sul database" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted);white-space:nowrap">cerca sul database</a>` +
             `</span>`
           ).join('')
@@ -1175,7 +1184,7 @@ if (!item) {
     const themeBase = CAT_PAGES_MAP[item.category] || 'primary_bibliography.html';
     const chips = itemThemes.map(t =>
       `<span style="display:inline-flex;align-items:center;gap:3px;margin:0 4px 4px 0">` +
-        `<a href="${themeBase}?theme=${encodeURIComponent(t)}" style="display:inline-block;background:#fdfaf5;color:#2596be;padding:2px 8px;border-radius:3px;font-family:'DM Mono',monospace;font-size:10px;text-decoration:none;letter-spacing:0.05em;border:1px solid #c8bfaa">${t}</a>` +
+        `<a href="${themeBase}?theme=${encodeURIComponent(t)}" class="opera-chip" style="display:inline-block;background:#fdfaf5;color:#2596be;padding:2px 8px;border-radius:3px;font-family:'DM Mono',monospace;font-size:10px;text-decoration:none;letter-spacing:0.05em;border:1px solid #c8bfaa">${t}${SIGLE_TITLES[t] && SIGLE_TITLES[t].titolo_completo ? `<span class="tag-full">${SIGLE_TITLES[t].titolo_completo}</span>` : ''}</a>` +
         `<a href="search.html?q=${encodeURIComponent(t)}" title="Cerca sul database" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted);white-space:nowrap">cerca sul database</a>` +
       `</span>`
     ).join('');
