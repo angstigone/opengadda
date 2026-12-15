@@ -677,6 +677,7 @@ function clearAllFilters() {
 
 function setCollectionFilter(id) {
   collectionFilter = collectionFilter === id ? null : id;
+  openColl = collectionFilter; // its volume opens below, showing its contents
   document.getElementById('search').value = '';
   renderCollections();
   refreshFilterBanner();
@@ -840,9 +841,35 @@ function operaCardHtml(o, onWorkPage) {
   </div>`;
 }
 
+// The left filters (Raccolta, Ricerca, editore) apply to the whole page: the
+// sigla row, the Garzanti volumes and the Adelphi editions all show only the
+// works of the current selection.
+function filtersActive() {
+  return !!(collectionFilter || publisherFilter || document.getElementById('search').value.trim());
+}
+function filteredSiglas() {
+  const set = new Set();
+  filtered.forEach(o => { set.add(o.sigla); if (o.realSigla) set.add(o.realSigla); });
+  if (collectionFilter && !publisherFilter && !document.getElementById('search').value.trim()) {
+    collectionTree(collectionFilter).forEach(g => set.add(g.sigla)); // the whole volume
+  }
+  return set;
+}
+// a work of a Garzanti volume, under the current filters
+function treeWorkShown(collId, g) {
+  if (!filtersActive()) return true;
+  if (collectionFilter && collId !== collectionFilter) return false;
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  if (collectionFilter && !q && !publisherFilter) return true;   // the whole volume
+  if (filteredSiglas().has(g.sigla)) return true;
+  return !!(q && !publisherFilter && (g.title || '').toLowerCase().includes(q));
+}
+
 function render() {
   renderCollectionFilterGroup();
   renderSiglaPanel();
+  renderCollectionTree();
+  renderAdelphi();
   const el = document.getElementById('sigla-chips');
   const works = primaryOnly(filtered); // other editions open from the work's own page
   if (!works.length) {
@@ -1014,14 +1041,17 @@ function renderCollectionTree() {
   // Volumes as tiles, like the sigla tiles; the open one's works show below
   // the whole grid, so clicking another tile switches the contents in place.
   el.className = 'coll-grid-wrap';
-  el.innerHTML = '<div class="sigla-tiles coll-grid">' + COLLECTIONS.map(c =>
+  const vols = COLLECTIONS.filter(c => collectionTree(c.id).some(g => treeWorkShown(c.id, g)));
+  if (!vols.length) { el.innerHTML = '<div class="no-results">Nessun volume per questa selezione.</div>'; return; }
+  if (openColl && !vols.some(c => c.id === openColl)) openColl = null;
+  el.innerHTML = '<div class="sigla-tiles coll-grid">' + vols.map(c =>
     `<button type="button" class="sig-tile coll-vol-tile${openColl === c.id ? ' active' : ''}" aria-expanded="${openColl === c.id}" onclick="toggleTreeColl(${jsAttr(c.id)})">${thumbImgTag(c.numero.replace(/\s+/g, ''), 'coll-cover')}<span class="coll-text"><span class="sig-code">${c.id}</span><span class="sig-title">${c.numero} · ${c.titolo}</span></span></button>`
   ).join('') + '</div>' +
     (openColl ? `<div class="coll-tree coll-tree-panel">${collectionTreeHtml(openColl)}</div>` : '');
 }
 
 function collectionTreeHtml(collId) {
-  const works = collectionTree(collId);
+  const works = collectionTree(collId).filter(g => treeWorkShown(collId, g));
   if (!works.length) return '<div class="no-results">Nessuna opera in collections.json per questo volume.</div>';
   return works.map(g => {
     const key = collId + '|' + g.sigla;
@@ -1072,8 +1102,14 @@ function toggleAdelphi(sigla) {
 function renderAdelphi() {
   const el = document.getElementById('adelphi-list');
   if (!el) return;
-  const eds = adelphiEditions();
+  let eds = adelphiEditions();
   if (!eds.length) { el.innerHTML = '<div class="no-results">Nessuna edizione in adelphi.json.</div>'; return; }
+  if (filtersActive()) {
+    const keep = filteredSiglas();
+    eds = eds.filter(e => keep.has(e.sigla));
+    if (openAdelphi && !eds.some(e => e.sigla === openAdelphi)) openAdelphi = null;
+    if (!eds.length) { el.innerHTML = '<div class="no-results">Nessuna edizione Adelphi per questa selezione.</div>'; return; }
+  }
   // Same tiles-in-a-row layout as the Garzanti volumes; the open edition's
   // contents show below the row.
   el.className = 'coll-grid-wrap';
