@@ -64,6 +64,13 @@ header p { color:#9a9080; font-size:1rem; }
 
 .section-header { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); padding:1.25rem 0.25rem 0.4rem; border-top:2px solid var(--border); margin-top:0.5rem; display:flex; justify-content:space-between; align-items:center; }
 .section-header:first-child { border-top:none; margin-top:0; padding-top:0.4rem; }
+.cat-link { cursor:pointer; transition:filter 0.12s, color 0.12s; }
+.type-tag.cat-link:hover { filter:brightness(0.82) saturate(1.4); text-decoration:underline; }
+.section-header .cat-link:hover { color:var(--accent); text-decoration:underline; }
+.filter-banner { display:none; background:#dff0e8; border:1px solid #c8bfaa; border-radius:3px; padding:0.55rem 1rem; margin-bottom:1rem; align-items:center; justify-content:space-between; font-family:'DM Mono',monospace; font-size:11px; }
+.filter-banner.active { display:flex; }
+.filter-banner button { background:none; border:none; cursor:pointer; color:#7a7268; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.08em; }
+.filter-banner button:hover { color:var(--ink); }
 .section-header a { font-size:9px; color:var(--accent); text-decoration:none; border-bottom:1px solid var(--accent); }
 .section-header a:hover { opacity:0.7; }
 
@@ -188,6 +195,10 @@ header p { color:#9a9080; font-size:1rem; }
       <div class="stat"><span class="stat-n" id="sn-cats">0</span><span class="stat-l">sezioni</span></div>
       <div class="stat"><span class="stat-n" id="sn-years">0</span><span class="stat-l">anni distinti</span></div>
     </div>
+    <div id="filter-banner" class="filter-banner">
+      <span id="filter-banner-text"></span>
+      <button onclick="pickCat(event, activeCat)">× Tutte le sezioni</button>
+    </div>
     <div id="entries"></div>
     <div id="pagination" class="pagination"></div>
   </main>
@@ -240,7 +251,7 @@ header p { color:#9a9080; font-size:1rem; }
   </div>
 </div>
 
-<script src="people_suggest.js"></script>
+<script src="people_suggest.js?v=2"></script>
 <script>
 const PER_PAGE = 60;
 const CAT_LABELS = {"library":"Biblioteca","secondary bibliography":"Bib. secondaria","primary bibliography":"Bib. primaria","archive":"Archivio","letter":"Epistolario","translation":"Traduzioni"};
@@ -336,7 +347,18 @@ function applyFilters() {
   const typed = document.getElementById('search').value || activeQuery;
   const people = window.ogPeopleSuggest ? (window.ogPeopleSuggest(typed, ALL_DATA, { inPage: true }) || window.ogYearSuggest(typed, ALL_DATA, { inPage: true })) : null;
   if (people) box.appendChild(people);
-  doSort(); currentPage = 1; buildCatBtns(); render();
+  doSort(); currentPage = 1; buildCatBtns(); render(); updateHeaderSub();
+}
+
+// Under the title: how many results in the whole dataset. When one section is
+// picked, the green banner above the list says which, as on the section pages.
+function updateHeaderSub() {
+  const el = document.getElementById('header-sub');
+  if (!el || !ALL_DATA.length) return;
+  const q = (document.getElementById('search').value || activeQuery).toLowerCase().replace(/,/g, '').replace(/\s+/g, ' ').trim();
+  el.textContent = ALL_DATA.filter(d => matchesQuery(d, q)).length + ' risultati in tutto il dataset';
+  document.getElementById('filter-banner').classList.toggle('active', !!activeCat);
+  document.getElementById('filter-banner-text').textContent = activeCat ? 'Sezione: ' + (CAT_LABELS[activeCat] || activeCat) + ' · ' + filtered.length + ' risultati' : '';
 }
 
 // Matches a person name regardless of word order/format, so a query typed as
@@ -386,7 +408,7 @@ function entryHtml(d) {
       <div class="entry-title">${d.title||''}</div>
       ${source ? `<div class="entry-source">${source}</div>` : ''}
     </div>
-    <span class="type-tag" style="background:${col}18;color:${col};border:1px solid ${col}30">${catLabel}</span>
+    <span class="type-tag cat-link" style="background:${col}18;color:${col};border:1px solid ${col}30" title="${activeCat === d.category ? 'Mostra tutte le sezioni' : 'Mostra solo ' + catLabel}" onclick="pickCat(event, '${d.category}')">${catLabel}</span>
   </div>`;
 }
 
@@ -413,7 +435,7 @@ function render() {
       const label = CAT_LABELS[cat] || cat;
       const page = CAT_PAGES[cat] || '#';
       const items = groups[cat];
-      return `<div class="section-header"><span>${label} (${items.length})</span><a href="${page}">Vai alla sezione →</a></div>` +
+      return `<div class="section-header"><span class="cat-link" title="${activeCat === cat ? 'Mostra tutte le sezioni' : 'Mostra solo ' + label}" onclick="pickCat(event, '${cat}')">${label} (${items.length})</span><a href="${page}">Vai alla sezione →</a></div>` +
         items.map(entryHtml).join('');
     }).join('');
     document.getElementById('pagination').innerHTML = '';
@@ -431,6 +453,17 @@ function render() {
     }
     document.getElementById('pagination').innerHTML = pages;
   }
+}
+
+// A section tag or header in the results narrows them to that section (again: all sections), like the buttons on the left.
+function pickCat(ev, cat) {
+  ev.stopPropagation();
+  activeCat = activeCat === cat ? null : cat;
+  const url = new URL(window.location.href);
+  if (activeCat) url.searchParams.set('cat', activeCat); else url.searchParams.delete('cat');
+  history.replaceState(null, '', url);
+  applyFilters();
+  document.getElementById('entries').scrollIntoView({ block: 'start' });
 }
 
 function goPage(n) { currentPage=n; render(); window.scrollTo(0,0); }
@@ -473,12 +506,15 @@ Promise.all([
   VENUE_AUTHORITY = venueAuthority;
   const urlQ = new URLSearchParams(window.location.search).get('q') || '';
   activeQuery = decodeURIComponent(urlQ);
+  // ?cat= opens the results already narrowed to one section (the section badges of the people suggestions)
+  const urlCat = new URLSearchParams(window.location.search).get('cat');
+  if (urlCat && data.some(d => d.category === urlCat)) activeCat = urlCat;
   document.getElementById('search').value = activeQuery;
   document.getElementById('header-title').textContent = '"' + activeQuery + '"';
   renderAuthorityCard(activeQuery.trim());
   applyFilters();
   buildCatBtns();
-  document.getElementById('header-sub').textContent = filtered.length + ' risultati in tutto il dataset';
+  updateHeaderSub();
 }).catch(err => {
   document.getElementById('entries').innerHTML = '<p style="padding:2rem;color:#c00;font-family:monospace">Errore: ' + err + '</p>';
 });

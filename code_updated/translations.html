@@ -484,7 +484,8 @@ header p { color:#9a9080; font-size:1rem; }
   </div>
 </div>
 
-<script src="people_suggest.js"></script>
+<script src="people_suggest.js?v=2"></script>
+<script src="conn-links.js"></script>
 <script>
 let DATA = [];
 let ALL_DATA = [];
@@ -854,6 +855,10 @@ function buildConnSummary(data) {
   data.forEach(d => (d.themes || []).forEach(t => {
     (catsByTheme[t] = catsByTheme[t] || new Set()).add(d.category);
   }));
+  // for the badges' links (conn-links.js): which sections hold each work, and each record's works
+  window.__catsByTheme = catsByTheme;
+  window.__themesById = {};
+  data.forEach(d => { window.__themesById[d.id] = [].concat(d.themes || []); });
   const summary = {};
   data.forEach(d => {
     const cats = new Set();
@@ -875,7 +880,7 @@ function connBadges(id, ownCat) {
   return '<div class="conn-badges">' + filtered2.map(c => {
     const col = BADGE_COLORS[c] || '#888';
     const lbl = BADGE_SHORT[c] || c;
-    return `<span class="conn-badge" style="background:${col}18;color:${col};border:1px solid ${col}40" onclick="event.stopPropagation();window.location='detail.html?id=${id}'">${lbl}</span>`;
+    return `<span class="conn-badge" style="background:${col}18;color:${col};border:1px solid ${col}40" title="${connTitle(id, c)}" onclick="goConn(event, '${id}', '${c}')">${lbl}</span>`;
   }).join('') + '</div>';
 }
 

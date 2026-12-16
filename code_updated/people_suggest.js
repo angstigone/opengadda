@@ -34,7 +34,8 @@
     '.ps-name { flex: 1 1 auto; min-width: 0; font-size: 1rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
     '.ps-year .ps-name { font-family: "DM Mono", monospace; font-size: 1.05rem; }' +
     '.ps-counts { flex: 0 0 auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }' +
-    '.ps-count { font-family: "DM Mono", monospace; font-size: 9px; padding: 1px 6px; border-radius: 2px; white-space: nowrap; }' +
+    '.ps-count { font-family: "DM Mono", monospace; font-size: 9px; padding: 1px 6px; border-radius: 2px; white-space: nowrap; cursor: pointer; transition: filter 0.12s; }' +
+    '.ps-count:hover { filter: brightness(0.82) saturate(1.4); text-decoration: underline; }' +
     '.ps-total { font-family: "DM Mono", monospace; font-size: 10px; color: var(--muted, #7a7268); flex: 0 0 auto; min-width: 4.5em; text-align: right; }';
   document.head.appendChild(css);
 
@@ -101,7 +102,13 @@
       b.className = 'ps-count';
       b.style.cssText = 'background:' + c[2] + '18;color:' + c[2] + ';border:1px solid ' + c[2] + '40';
       b.textContent = c[1] + ' ' + n;
-      b.title = c[3] + ': ' + n;
+      b.title = c[3] + ': ' + n + ' — apri solo queste';
+      // a badge opens the same results narrowed to its section (the row itself opens all of them)
+      var catHref = href + (href.indexOf('?') === -1 ? '?' : '&') + 'cat=' + encodeURIComponent(c[0]);
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        window.location.href = catHref;
+      });
       counts.appendChild(b);
     });
     var tot = document.createElement('span');
