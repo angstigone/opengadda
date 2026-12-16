@@ -33,7 +33,7 @@ header .eyebrow { font-family:'DM Mono',monospace; font-size:10px; letter-spacin
 header h1 { font-size:2.4rem; font-weight:400; font-style:italic; margin-bottom:0.4rem; }
 header p { color:#9a9080; font-size:1rem; }
 
-.layout { display:grid; grid-template-columns:260px 1fr 220px; min-height:calc(100vh - 140px); }
+.layout { display:grid; grid-template-columns:260px 1fr 260px; min-height:calc(100vh - 140px); }
 .viz-static-panel { background:var(--white); border-left:1px solid var(--border); padding:1.25rem 1rem; position:sticky; top:52px; height:calc(100vh - 52px); overflow-y:auto; }
 .viz-section { margin-bottom:2rem; }
 .viz-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-bottom:0.9rem; display:block; }
@@ -157,7 +157,28 @@ header p { color:#9a9080; font-size:1rem; }
 .coll-vol-tile.active { background:var(--ink); border-color:var(--ink); }
 .coll-vol-tile.active .sig-code { color:#e8c89a; }
 .coll-vol-tile.active .sig-title { color:rgba(255,255,255,0.7); }
+/* Garzanti and Adelphi volumes: the cover fills the tile's width, whole (not
+   cropped), with the sigla and title under it */
+.coll-vol-tile { align-items:stretch; }
+.coll-vol-tile .coll-cover { width:100%; height:auto; aspect-ratio:2 / 3; object-fit:contain; object-position:center bottom;
+  border:none; border-radius:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.22)); margin-bottom:0.2rem; }
+#adelphi-list .coll-grid { grid-auto-columns:minmax(150px,1fr); }
+/* long titles stop after 4 lines (the open volume shows everything) */
+.coll-vol-tile .sig-title { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
 /* Indented under the tile row so the contents read as belonging to the open volume. */
+/* A volume's own page (Garzanti or Adelphi): big cover on the left, its
+   details and table of contents on the right */
+.vol-layout { display:grid; grid-template-columns:minmax(180px, 260px) minmax(0, 1fr); gap:2.25rem; align-items:start; margin-top:1rem; }
+.vol-cover { position:sticky; top:72px; }
+.vol-cover img { display:block; width:100%; height:auto; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.25)); }
+.vol-sigla { font-family:'DM Mono',monospace; font-size:13px; letter-spacing:0.06em; color:var(--accent); }
+.vol-title { font-family:'EB Garamond',serif; font-size:2rem; line-height:1.15; margin:0.25rem 0 0.5rem; font-weight:400; }
+.vol-meta { color:var(--muted); font-size:1rem; margin-bottom:0.25rem; }
+.vol-link { display:inline-block; margin-top:0.4rem; color:var(--accent); cursor:pointer; border-bottom:1px dotted var(--accent); font-size:0.95rem; }
+.vol-contents { margin-top:1.75rem; }
+.vol-contents .coll-tree { margin:0; border-top:2px solid var(--ink); }
+.vol-contents .collection-legend { margin:0.2rem 0 0.8rem; }
+@media (max-width:760px) { .vol-layout { grid-template-columns:1fr; } .vol-cover { position:static; max-width:180px; } }
 .coll-tree-panel { margin:1rem 0 0.5rem 3rem; border-top:2px solid var(--ink); }
 .coll-work, .coll-chapter { display:grid; grid-template-columns:18px 1fr auto auto; gap:0.75rem; align-items:baseline; padding:0.6rem 0.25rem; border-bottom:1px solid var(--border); }
 .coll-work { cursor:pointer; }
@@ -381,14 +402,11 @@ header p { color:#9a9080; font-size:1rem; }
 
   <main class="main">
     <div id="view-list">
-      <span class="section-label">Sigle delle opere</span>
       <div id="collection-filter-banner" class="collection-filter-banner" style="display:none">
         <span id="collection-filter-text"></span>
         <button onclick="clearAllFilters()">× Mostra tutte le opere</button>
       </div>
-      <div class="sigla-chips" id="sigla-chips"><div style="padding:3rem 1rem;text-align:center;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted)">Caricamento…</div></div>
-
-      <span class="section-label" style="margin-top:2rem">Edizioni Garzanti, «i libri della Spiga», a cura di Dante Isella (1988–1993)</span>
+      <span class="section-label">Edizioni Garzanti, «i libri della Spiga», a cura di Dante Isella (1988–1993)</span>
       <div class="coll-tabs" id="coll-tabs"></div>
 
       <span class="section-label" style="margin-top:2rem">Edizioni Adelphi</span>
@@ -406,10 +424,7 @@ header p { color:#9a9080; font-size:1rem; }
 
     <div id="view-collection" style="display:none">
       <button class="back-btn" onclick="backToList()">← Tutte le opere</button>
-      <div class="work-header" id="collection-header"></div>
-      <span class="section-label">Opere contenute</span>
-      <div class="collection-legend" id="collection-legend" style="display:none">I titoli in <strong>MAIUSCOLO</strong> indicano i libri o le raccolte di Gadda o delle etichette di comodo per riunire opere sparse, così come compare nell'indice del volume.</div>
-      <div id="collection-works"></div>
+      <div id="volume-view"></div>
     </div>
   </main>
   <aside class="viz-static-panel">
@@ -677,7 +692,6 @@ function clearAllFilters() {
 
 function setCollectionFilter(id) {
   collectionFilter = collectionFilter === id ? null : id;
-  openColl = collectionFilter; // its volume opens below, showing its contents
   document.getElementById('search').value = '';
   renderCollections();
   refreshFilterBanner();
@@ -871,6 +885,7 @@ function render() {
   renderCollectionTree();
   renderAdelphi();
   const el = document.getElementById('sigla-chips');
+  if (!el) return; // the row of all the siglas was removed (2026-12-16)
   const works = primaryOnly(filtered); // other editions open from the work's own page
   if (!works.length) {
     el.innerHTML = '<div class="no-results">Nessuna opera trovata.</div>';
@@ -1032,7 +1047,8 @@ function toggleTreeColl(id) {
 
 function toggleTreeWork(key) {
   openTreeWorks.has(key) ? openTreeWorks.delete(key) : openTreeWorks.add(key);
-  renderCollectionTree();
+  if (currentCollection) renderCollectionDetail();
+  else renderCollectionTree();
 }
 
 function renderCollectionTree() {
@@ -1045,13 +1061,13 @@ function renderCollectionTree() {
   if (!vols.length) { el.innerHTML = '<div class="no-results">Nessun volume per questa selezione.</div>'; return; }
   if (openColl && !vols.some(c => c.id === openColl)) openColl = null;
   el.innerHTML = '<div class="sigla-tiles coll-grid">' + vols.map(c =>
-    `<button type="button" class="sig-tile coll-vol-tile${openColl === c.id ? ' active' : ''}" aria-expanded="${openColl === c.id}" onclick="toggleTreeColl(${jsAttr(c.id)})">${thumbImgTag(c.numero.replace(/\s+/g, ''), 'coll-cover')}<span class="coll-text"><span class="sig-code">${c.id}</span><span class="sig-title">${c.numero} · ${c.titolo}</span></span></button>`
+    `<button type="button" class="sig-tile coll-vol-tile${openColl === c.id ? ' active' : ''}" aria-expanded="${openColl === c.id}" onclick="showCollectionDetail(${jsAttr(c.id)})">${thumbImgTag(c.numero.replace(/\s+/g, ''), 'coll-cover')}<span class="coll-text"><span class="sig-code">${c.id}</span><span class="sig-title">${c.numero} · ${c.titolo}</span></span></button>`
   ).join('') + '</div>' +
-    (openColl ? `<div class="coll-tree coll-tree-panel">${collectionTreeHtml(openColl)}</div>` : '');
+    ''; // a volume opens on its own page (showCollectionDetail)
 }
 
-function collectionTreeHtml(collId) {
-  const works = collectionTree(collId).filter(g => treeWorkShown(collId, g));
+function collectionTreeHtml(collId, whole) {
+  const works = collectionTree(collId).filter(g => whole || treeWorkShown(collId, g));
   if (!works.length) return '<div class="no-results">Nessuna opera in collections.json per questo volume.</div>';
   return works.map(g => {
     const key = collId + '|' + g.sigla;
@@ -1116,12 +1132,9 @@ function renderAdelphi() {
   el.innerHTML = '<div class="sigla-tiles coll-grid">' + eds.map(e => {
     const open = openAdelphi === e.sigla;
     const meta = [e.cura && 'a cura di ' + e.cura, e.year].filter(Boolean).join(' · ');
-    return `<button type="button" class="sig-tile coll-vol-tile${open ? ' active' : ''}" aria-expanded="${open}" onclick="toggleAdelphi(${jsAttr(e.sigla)})">${e.year ? thumbImgTag([`${e.sigla}-${e.year}-adelphi`, `${e.sigla}-${e.year}`], 'coll-cover') : ''}<span class="coll-text"><span class="sig-code">${e.sigla}</span><span class="sig-title"><em>${e.titolo}</em>${meta ? ' · ' + meta : ''}</span></span></button>`;
+    return `<button type="button" class="sig-tile coll-vol-tile${open ? ' active' : ''}" aria-expanded="${open}" onclick="showCollectionDetail(${jsAttr('adelphi:' + e.sigla)})">${e.year ? thumbImgTag([`${e.sigla}-${e.year}-adelphi`, `${e.sigla}-${e.year}`], 'coll-cover') : ''}<span class="coll-text"><span class="sig-code">${e.sigla}</span><span class="sig-title"><em>${e.titolo}</em>${meta ? ' · ' + meta : ''}</span></span></button>`;
   }).join('') + '</div>';
-  const e = eds.find(x => x.sigla === openAdelphi);
-  if (e) el.innerHTML += `<div class="coll-tree coll-tree-panel">${e.capitoli.length
-    ? [...e.capitoli].sort((a, b) => firstPage(a.pagine) - firstPage(b.pagine)).map(c => chapterHtml(c, e.sigla)).join('')
-    : '<div class="coll-chapter coll-empty"><span>Indice non ancora inserito.</span></div>'}</div>`;
+  // an edition opens on its own page (showCollectionDetail)
 }
 
 // ── Collection detail view — every work contained in one Garzanti volume ──────
@@ -1200,26 +1213,49 @@ function showCollectionDetail(collId) {
   window.scrollTo(0, 0);
 }
 
+// A volume's own page. currentCollection is a Garzanti id ("RR II") or
+// "adelphi:<sigla>" for an Adelphi edition.
 function renderCollectionDetail() {
-  const coll = COLLECTIONS.find(c => c.id === currentCollection);
-  if (!coll) return;
-  const imgName = coll.numero.replace(/\s+/g, '');
-  document.getElementById('collection-header').innerHTML = `
-    ${thumbImgTag(imgName, 'work-thumb')}
-    <div class="work-header-body">
-      <div class="opera-head">
-        <span class="opera-title">${coll.titolo}</span>
-        <span class="opera-sigla" style="background:rgba(255,255,255,0.15);color:#e8c89a">${coll.numero}</span>
+  const el = document.getElementById('volume-view');
+  const id = currentCollection || '';
+  if (id.startsWith('adelphi:')) {
+    const e = adelphiEditions().find(x => x.sigla === id.slice(8));
+    if (!e) { el.innerHTML = '<div class="no-results">Edizione non trovata.</div>'; return; }
+    const meta = ['Adelphi', e.year, e.cura && 'a cura di ' + e.cura].filter(Boolean).join(' · ');
+    const chapters = e.capitoli.length
+      ? [...e.capitoli].sort((a, b) => firstPage(a.pagine) - firstPage(b.pagine)).map(c => chapterHtml(c, e.sigla)).join('')
+      : '<div class="coll-chapter coll-empty"><span>Indice non ancora inserito.</span></div>';
+    el.innerHTML = `<div class="vol-layout">
+      <div class="vol-cover">${e.year ? thumbImgTag([`${e.sigla}-${e.year}-adelphi`, `${e.sigla}-${e.year}`], 'vol-cover-img') : ''}</div>
+      <div>
+        <div class="vol-sigla">${e.sigla}</div>
+        <h2 class="vol-title"><em>${e.titolo}</em></h2>
+        <div class="vol-meta">${meta}</div>
+        ${SIGLE[e.sigla] ? `<span class="vol-link" onclick="showWorkDetail(${jsAttr(e.sigla)})">Scheda dell'opera e tutti i record collegati →</span>` : ''}
+        <div class="vol-contents">
+          <span class="section-label">Indice</span>
+          <div class="coll-tree">${chapters}</div>
+        </div>
       </div>
-      <div class="opera-edition">Garzanti, ${coll.anno} · ISBN ${coll.isbn}</div>
+    </div>`;
+    return;
+  }
+  const coll = COLLECTIONS.find(c => c.id === id);
+  if (!coll) { el.innerHTML = '<div class="no-results">Volume non trovato.</div>'; return; }
+  el.innerHTML = `<div class="vol-layout">
+    <div class="vol-cover">${thumbImgTag(coll.numero.replace(/\s+/g, ''), 'vol-cover-img')}</div>
+    <div>
+      <div class="vol-sigla">${coll.id}</div>
+      <h2 class="vol-title">${coll.numero} · ${coll.titolo}</h2>
+      <div class="vol-meta">Garzanti, «i libri della Spiga», ${coll.anno} · a cura di Dante Isella</div>
+      <div class="vol-meta">ISBN ${coll.isbn}</div>
+      <div class="vol-contents">
+        <span class="section-label">Indice</span>
+        <div class="collection-legend">I titoli in <strong>MAIUSCOLO</strong> indicano i libri o le raccolte di Gadda o delle etichette di comodo per riunire opere sparse, così come compare nell'indice del volume.</div>
+        <div class="coll-tree">${collectionTreeHtml(coll.id, true)}</div>
+      </div>
     </div>
-  `;
-  const members = collectionMembers(currentCollection);
-  document.getElementById('collection-legend').style.display =
-    members.some(m => isStraightforwardTitle(m.titolo)) ? '' : 'none';
-  document.getElementById('collection-works').innerHTML = members.length
-    ? members.map(m => m.fromJson ? collectionWorkCardHtml(m) : operaCardHtml(m)).join('')
-    : '<div class="no-results">Nessuna opera trovata in questa raccolta.</div>';
+  </div>`;
 }
 
 function renderWorkDetail() {
@@ -1619,7 +1655,7 @@ Promise.all([
   else if (urlP.get('collection')) showCollectionDetail(decodeURIComponent(urlP.get('collection')));
 }).catch(err => {
   console.error('Errore caricamento dati:', err);
-  document.getElementById('sigla-chips').innerHTML = '<p style="padding:2rem;color:#c00;font-family:monospace">Errore: ' + err + '</p>';
+  document.getElementById('view-list').insertAdjacentHTML('afterbegin', '<p style="padding:2rem;color:#c00;font-family:monospace">Errore: ' + err + '</p>');
 });
 </script>
 <script>

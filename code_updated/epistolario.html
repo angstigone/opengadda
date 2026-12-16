@@ -32,7 +32,7 @@ header .eyebrow { font-family:'DM Mono',monospace; font-size:10px; letter-spacin
 header h1 { font-size:2.4rem; font-weight:400; font-style:italic; margin-bottom:0.4rem; }
 header p { color:#9a9080; font-size:1rem; }
 
-.layout { display:grid; grid-template-columns:260px 1fr 220px; min-height:calc(100vh - 140px); }
+.layout { display:grid; grid-template-columns:260px 1fr 260px; min-height:calc(100vh - 140px); }
 .viz-static-panel { background:var(--white); border-left:1px solid var(--border); padding:1.25rem 1rem; position:sticky; top:52px; height:calc(100vh - 52px); overflow-y:auto; }
 .bar-row { display:flex; align-items:center; gap:6px; margin-bottom:5px; font-size:0.8rem; }
 .bar-row-label { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); font-family:'EB Garamond',serif; cursor:pointer; }
@@ -228,7 +228,25 @@ header p { color:#9a9080; font-size:1rem; }
 .sender-pub-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.08em; text-transform:uppercase; color:var(--accent); margin-right:2px; }
 .pub-cover:empty { display:none; }
 .pub-cover img { display:block; width:28px; height:42px; object-fit:cover; border-radius:2px; border:1px solid var(--border); box-shadow:0 1px 3px rgba(0,0,0,0.12); }
-.entry .pub-cover img { width:40px; height:60px; }
+/* right side of a row: the tag (genre / language), the book's cover and the
+   badges of where else the item is.
+   - no cover: tag above the badges, as always
+   - short tag: cover on the left; beside it, the tag above the badges
+   - long tag (over 14 letters): the tag on top, on one line; under it the
+     cover with the badges beside it */
+.side-stack { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.side-stack .side-cover:not(:has(img)) { display:none; }
+.side-badges { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.side-stack:has(.side-cover img) { display:grid; grid-template-columns:auto auto; grid-template-rows:auto 1fr; column-gap:8px; row-gap:4px;
+  grid-template-areas:"cover tag" "cover badges"; align-items:start; }
+.side-stack.long-tag:has(.side-cover img) { grid-template-areas:"tag tag" "cover badges"; }
+.side-stack:has(.side-cover img) > .side-tag { grid-area:tag; justify-self:start; }
+.side-stack.long-tag:has(.side-cover img) > .side-tag { justify-self:end; }
+.side-stack:has(.side-cover img) > .side-cover { grid-area:cover; }
+.side-stack:has(.side-cover img) > .side-badges { grid-area:badges; align-items:flex-start; }
+.side-tag { display:flex; }
+.side-tag .type-tag { margin-top:0; }
+.entry .pub-cover img { width:78px; height:auto; max-height:124px; object-fit:contain; } /* whole cover, big enough to see */
 .pub-more { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); white-space:nowrap; }
 .pub-sigla { white-space:nowrap; font-family:'DM Mono',monospace; font-size:9px; padding:1px 5px; border-radius:3px; background:#fdfaf5; color:#2596be; border:1px solid #c8bfaa; } /* like the opera chips */
 
@@ -1023,10 +1041,10 @@ function renderLetters() {
         <div class="entry-source">${sourceParts.join(' · ')}</div>
         ${pubTag}
       </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
-        ${sigla && SIGLA_SET.has(sigla) ? coverSlot(sigla) : ''}
-        ${typeTag}
-        ${connBadges(d.id, 'letter')}
+      <div class="side-stack${isLongTag(typeTag) ? ' long-tag' : ''}">
+        ${typeTag ? `<div class="side-tag">${typeTag}</div>` : ''}
+        <div class="side-cover">${sigla && SIGLA_SET.has(sigla) ? coverSlot(sigla) : ''}</div>
+        <div class="side-badges">${connBadges(d.id, 'letter')}</div>
       </div>
     </div>`;
   }).join('');
@@ -1635,6 +1653,8 @@ let SIGLA_YEAR = {}; // sigla → year the volume came out (destinatari.json)
 // unless) a file is found its slot stays empty, so no broken images show.
 const COVER_SRC = {};   // sigla → url, or null when no file exists
 const COVER_PENDING = new Set();
+// a tag over 14 letters counts as long (see .side-stack)
+const isLongTag = html => (html || '').replace(/<span class="tag-full">.*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim().length > 14;
 function coverSlot(sigla) {
   const title = (SIGLA_TO_NAME[sigla] || sigla).replace(/"/g, '&quot;');
   const src = COVER_SRC[sigla];

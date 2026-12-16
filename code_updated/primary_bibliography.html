@@ -40,7 +40,7 @@ header .eyebrow { font-family:'DM Mono',monospace; font-size:10px; letter-spacin
 header h1 { font-size:2.4rem; font-weight:400; font-style:italic; margin-bottom:0.4rem; }
 header p { color:#9a9080; font-size:1rem; }
 
-.layout { display: grid; grid-template-columns: 260px 1fr 220px; min-height: calc(100vh - 52px); }
+.layout { display: grid; grid-template-columns: 260px 1fr 260px; min-height: calc(100vh - 52px); }
 .viz-static-panel { background:var(--white); border-left:1px solid var(--border); padding:1.25rem 1rem; position:sticky; top:52px; height:calc(100vh - 52px); overflow-y:auto; }
 .bar-row { display:flex; align-items:center; gap:6px; margin-bottom:5px; font-size:0.8rem; }
 .bar-row-label { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); font-family:'EB Garamond',serif; cursor:pointer; }
@@ -89,7 +89,7 @@ header p { color:#9a9080; font-size:1rem; }
 .filter-btn.empty { opacity: 0.35; }
 #type-filters .filter-btn { align-items: flex-start; gap: 8px; padding: 0.4rem 0.5rem; }
 
-.main { padding: 1.5rem 2rem; min-width: 0; overflow-x: clip; }
+.main { padding:1.5rem 2rem; min-width: 0; overflow-x: clip; }
 .stats-accordion { border: 1px solid var(--border); border-radius: 3px; margin-bottom: 1.25rem; overflow: hidden; }
 .stats-bar { display: grid; grid-template-columns: repeat(4,1fr); gap: 1px; background: var(--border); }
 .stat { background: var(--white); padding: 0.75rem 1rem; text-align: center; cursor: pointer; transition: background 0.15s; border: none; font-family: inherit; width: 100%; }
@@ -121,7 +121,26 @@ header p { color:#9a9080; font-size:1rem; }
 .entry:hover { background: var(--white); padding-left: 0.5rem; padding-right: 0.5rem; margin: 0 -0.25rem; }
 .entry-main { display: flex; gap: 0.85rem; align-items: flex-start; min-width: 0; }
 .entry-text { min-width: 0; flex: 1; }
-.entry-cover { width: 36px; height: 54px; object-fit: cover; border-radius: 2px; border: 1px solid var(--border); flex-shrink: 0; }
+/* book covers: on the right, under the genre and above the badges; big enough to see, whole (not cropped) */
+/* right side of a row: the tag (genre / language), the book's cover and the
+   badges of where else the item is.
+   - no cover: tag above the badges, as always
+   - short tag: cover on the left; beside it, the tag above the badges
+   - long tag (over 14 letters): the tag on top, on one line; under it the
+     cover with the badges beside it */
+.side-stack { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.side-stack .side-cover:not(:has(img)) { display:none; }
+.side-badges { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.side-stack:has(.side-cover img) { display:grid; grid-template-columns:auto auto; grid-template-rows:auto 1fr; column-gap:8px; row-gap:4px;
+  grid-template-areas:"cover tag" "cover badges"; align-items:start; }
+.side-stack.long-tag:has(.side-cover img) { grid-template-areas:"tag tag" "cover badges"; }
+.side-stack:has(.side-cover img) > .side-tag { grid-area:tag; justify-self:start; }
+.side-stack.long-tag:has(.side-cover img) > .side-tag { justify-self:end; }
+.side-stack:has(.side-cover img) > .side-cover { grid-area:cover; }
+.side-stack:has(.side-cover img) > .side-badges { grid-area:badges; align-items:flex-start; }
+.side-tag { display:flex; }
+.side-tag .type-tag { margin-top:0; }
+.entry-cover { margin: 2px 0; width: 78px; height: auto; max-height: 124px; object-fit: contain; border-radius: 2px; border: 1px solid var(--border); flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
 .entry-year { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); padding-top: 3px; text-align: right; }
 .entry-id { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 3px; text-align: right; opacity: 0.7; }
 .entry-title { font-size: 1rem; font-weight: 500; line-height: 1.3; color: var(--ink); margin-bottom: 3px; }
@@ -960,14 +979,15 @@ function entryHtml(d) {
   const lineParts = [titleHtml, venueHtml, place].filter(Boolean);
   return '<div class="entry" onclick="goDetail(\'' + d.id + '\')">' +
     '<div class="entry-year">' + fullDate + '</div>' +
-    '<div class="entry-main">' + coverImgTag(d, 'entry-cover') + '<div class="entry-text">' +
+    '<div class="entry-main"><div class="entry-text">' +
       '<div class="entry-line">' + lineParts.join(' · ') + '</div>' +
       (d.corpus_lettere ? '<div style="margin-top:4px"><span class="corpus-tag" onclick="event.stopPropagation();setCorpusFilter(' + JSON.stringify(d.corpus_lettere) + ')">✉ ' + (SIGLA_TO_NAME[d.corpus_lettere] || d.corpus_lettere) + '</span></div>' : '') +
       operaTags +
     '</div></div>' +
-    '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">' +
-      catBadge +
-      badges +
+    '<div class="side-stack' + (isLongTag(catBadge) ? ' long-tag' : '') + '">' +
+      (catBadge ? '<div class="side-tag">' + catBadge + '</div>' : '') +
+      '<div class="side-cover">' + coverImgTag(d, 'entry-cover') + '</div>' +
+      '<div class="side-badges">' + badges + '</div>' +
     '</div>' +
   '</div>';
 }
@@ -979,6 +999,8 @@ function entryHtml(d) {
 // Only books carry a cover: a story or article printed in a magazine shares
 // its work's sigla but isn't that book, so it gets no image.
 const COVER_TYPES = ["Libri e raccolte d'autore"];
+// a tag over 14 letters counts as long (see .side-stack)
+const isLongTag = html => (html || '').replace(/<span class="tag-full">.*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim().length > 14;
 function coverCandidates(d) {
   if (!COVER_TYPES.includes(d.subtitle)) return [];
   const siglas = [].concat(d.themes || []).filter(Boolean);
