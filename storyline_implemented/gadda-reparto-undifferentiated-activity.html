@@ -577,6 +577,13 @@
   .app-bar .side-filter button.active { color: #fff; opacity: 1; background: rgba(255,255,255,0.14); }
   .app-bar .side-filter button:hover { color: #fff; opacity: 1; }
   .side-caps .side-tag text { letter-spacing: 0.1em; }
+  /* TEMPORARY: name styles (box / halo / above) */
+  svg.names-halo .label-bg, svg.names-above .label-bg { visibility: hidden !important; }
+  svg.names-halo .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: var(--halo-w, 2px); stroke-linejoin: round; }
+  svg.names-above .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: calc(var(--halo-w, 2px) * 0.6); stroke-linejoin: round; }
+  /* Gadda's own name: light letters right on his black line */
+  svg.names-halo .label-layer .line-label.gadda-name, svg.names-above .label-layer .line-label.gadda-name { fill: var(--bg); stroke: none; }
+  .cap-switch .sep { width: 1px; height: 16px; background: #c8bfaa; margin: 0 4px; }
   /* TEMPORARY: the A / B / C switch for the side labels */
   .cap-switch { position: fixed; left: 12px; bottom: 12px; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 5px 8px;
     background: #fdfaf5; border: 1px solid #c8bfaa; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
@@ -1480,7 +1487,7 @@
       .attr("r", 4);
 
     const lineLabels = rows.append("text")
-      .attr("class", "line-label")
+      .attr("class", d => "line-label" + (d.name === "Gadda Carlo Emilio" ? " gadda-name" : ""))
       .attr("fill", d => colorFor(d.name))
       .attr("x", d => x(d.frameBirth) + 8)
       .attr("y", d => y(d.name) - 6)
@@ -1495,6 +1502,14 @@
     // outline makes the line break around the text. Labels are drawn in one
     // layer on top, so no other line crosses them.
     const labelLayer = svg.append("g").attr("class", "label-layer");
+    // TEMPORARY: how a name stands out from the lines (the Names switch at the bottom left)
+    //  box   — a page-coloured box behind it (as before)
+    //  halo  — no box: a thin page-coloured outline around the letters only
+    //  above — no box: the name sits just above its line, which runs on unbroken
+    svg.classed("names-box", (window.__nameStyle || "box") === "box")
+      .classed("names-halo", window.__nameStyle === "halo")
+      .classed("names-above", window.__nameStyle === "above")
+      .style("--halo-w", (3.5 * unitsPerPx) + "px");
     // what each side means (see sideMode). TEMPORARY: three looks to compare
     // (capStyle, the A / B / C switch at the bottom left):
     //  A — bigger, darker words up the window's left edge, with a bar in the side's colour
@@ -1752,7 +1767,8 @@
         }
         n.__spot = spot;
         n.setAttribute("x", n.__spot.x);
-        n.setAttribute("y", sy);
+        // TEMPORARY name style "above": the name rests just above its line
+        n.setAttribute("y", window.__nameStyle === "above" && n.__data__.name !== "Gadda Carlo Emilio" ? sy - labelBoxH * 0.62 : sy);
         n.__box.setAttribute("x", n.__spot.x - 3 * unitsPerPx);
         n.__box.setAttribute("y", sy - labelBoxH / 2);
         n.setAttribute("visibility", ok ? "visible" : "hidden");
@@ -3653,7 +3669,24 @@
       b.addEventListener("click", () => {
         window.__capStyle = k;
         try { localStorage.setItem("gaddaline-capstyle", k); } catch (e) {}
-        sw.querySelectorAll("button").forEach(x => x.classList.toggle("active", x.textContent === k));
+        sw.querySelectorAll("button:not([data-names])").forEach(x => x.classList.toggle("active", x.textContent === k));
+        rerenderKeepingSelection();
+      });
+      sw.appendChild(b);
+    });
+    // names: box / halo / above
+    try { window.__nameStyle = localStorage.getItem("gaddaline-namestyle") || "box"; } catch (e) { window.__nameStyle = "box"; }
+    const sep = document.createElement("span"); sep.className = "sep"; sw.appendChild(sep);
+    sw.appendChild(document.createTextNode("Names "));
+    [["box", "Box"], ["halo", "Halo"], ["above", "Above"]].forEach(([k, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label; b.dataset.names = k;
+      b.title = { box: "A page-coloured box behind each name (as before)", halo: "No box: a thin outline around the letters", above: "No box: the name sits just above its line" }[k];
+      b.classList.toggle("active", k === window.__nameStyle);
+      b.addEventListener("click", () => {
+        window.__nameStyle = k;
+        try { localStorage.setItem("gaddaline-namestyle", k); } catch (e) {}
+        sw.querySelectorAll("button[data-names]").forEach(x => x.classList.toggle("active", x.dataset.names === k));
         rerenderKeepingSelection();
       });
       sw.appendChild(b);
