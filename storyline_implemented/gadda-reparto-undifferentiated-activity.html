@@ -114,7 +114,9 @@
   .contact-envelope { fill: none; stroke-width: 1; opacity: 0; } /* the outline round a contact: hidden, kept only so a click on the contact still works */
   .compare-link { stroke-width: 2; }
   .compare-label { font-size: 12px; font-weight: 700; }
-  .cutoff { font-size: 16px; font-weight: 700; }
+  /* a death before Gadda's (1973): a small, light × where the line ends —
+     faded like its line when someone else is selected */
+  .cutoff { font-weight: 400; opacity: 0.45; pointer-events: none; transition: opacity 0.2s; }
 
   .controls-bar {
     display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start;
@@ -1737,12 +1739,8 @@
         // ON the line, where it ends: if the person died while in contact
         // with Gadda, the line is in a dip there, not on its row
         .attr("x", d => x(d.frameDeath))
-        .attr("y", d => {
-          const path = rows.filter(r => r.name === d.name).select(".life").node();
-          if (!path) return y(d.name);
-          const end = path.getPointAtLength(path.getTotalLength());
-          return end.y;
-        })
+        .attr("y", d => lineYAt(d, x(d.frameDeath)) ?? y(d.name))
+        .style("font-size", (10 * unitsPerPx) + "px") // 10 px on screen, whatever the zoom
         .attr("text-anchor", "middle")
         .attr("dominant-baseline", "central")
         .text("×");
@@ -2265,6 +2263,7 @@
         .style("stroke-width", d => (emphasised(d) ? strokeWidthFor(d) + Math.max(2, 2 * unitsPerPx) : null))
         .style("opacity", d => (emphasised(d) ? 1 : isRelevant(d.name) ? null : 0.08));
       rows.selectAll(".pt").style("opacity", d => (isRelevant(d.name) ? 1 : 0.08));
+      svg.selectAll(".cutoff").style("opacity", d => (isRelevant(d.name) ? null : 0.05));
       svg.selectAll(".contact").each(function (d) {
         const visible = selectedContact ? d === selectedContact : selected.has(d.name);
         d3.select(this)
@@ -2374,27 +2373,8 @@
       previewing = false;
       selected = real;
     }
-    // the preview waits until the pointer rests on a line for HOVER_DELAY ms,
-    // and never fires while the page is scrolling — so scrolling across the
-    // graph doesn't light up every line it passes
-    const HOVER_DELAY = 350;
-    let hoverTimer = null;
-    rows
-      .on("mouseenter", (event, d) => {
-        if (d.name === "Gadda Carlo Emilio" || selected.size > 0) return;
-        clearTimeout(hoverTimer);
-        hoverTimer = setTimeout(() => {
-          if (selected.size > 0 || Date.now() - lastScrollAt < HOVER_DELAY) return;
-          previewHighlight(d.name);
-          labelBoost = d.name; pinLabels();
-        }, HOVER_DELAY);
-      })
-      .on("mouseleave", () => {
-        clearTimeout(hoverTimer);
-        if (labelBoost) { labelBoost = null; pinLabels(); }
-        if (selected.size > 0) return;
-        applyHighlight();
-      });
+    // (no hover preview: resting the pointer on a line does nothing — the
+    // user found it useless, 2026-12-28; clicking selects as before)
 
     // hover tooltip: every record any of the three merged reparti has for
     // this person in THIS exact year — a library book, a secondary-
