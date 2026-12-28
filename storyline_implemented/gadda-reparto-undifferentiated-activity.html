@@ -566,17 +566,17 @@
     opacity: 0; transition: opacity 0.6s ease;
   }
   .cue.on { opacity: 1; }
+  .cue .cue-quiet { display: none; }
+  .cue.quiet { background: rgba(245,240,232,0.82); box-shadow: none; padding: 0.15rem 0.6rem; color: #8c8374;
+    font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .cue.quiet svg, .cue.quiet .cue-txt { display: none; }
+  .cue.quiet .cue-quiet { display: inline; }
   .cue b { font-weight: 500; color: #fff; }
   .cue .cue-txt span { color: #c8bfaa; }
-  .side-caps text { font-family: 'DM Mono', monospace; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; pointer-events: none; }
-  .side-caps line { stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.75; }
-  .side-caps .side-cap text { paint-order: stroke; stroke: var(--bg, #f5f0e8); stroke-width: 4px; stroke-linejoin: round; }
-  .side-caps .side-tag { pointer-events: none; }
   .app-bar .side-filter button { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
     color: #d6cdbd; opacity: 0.8; padding: 0 0.6rem; }
   .app-bar .side-filter button.active { color: #fff; opacity: 1; background: rgba(255,255,255,0.14); }
   .app-bar .side-filter button:hover { color: #fff; opacity: 1; }
-  .side-caps .side-tag text { letter-spacing: 0.1em; }
   /* TEMPORARY: name styles (box / halo / above) */
   svg.names-halo .label-bg, svg.names-above .label-bg { visibility: hidden !important; }
   svg.names-halo .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: var(--halo-w, 2px); stroke-linejoin: round; }
@@ -584,7 +584,7 @@
   /* Gadda's own name: light letters right on his black line */
   svg.names-halo .label-layer .line-label.gadda-name, svg.names-above .label-layer .line-label.gadda-name { fill: var(--bg); stroke: none; }
   .cap-switch .sep { width: 1px; height: 16px; background: #c8bfaa; margin: 0 4px; }
-  /* TEMPORARY: the A / B / C switch for the side labels */
+  /* TEMPORARY: the Names switch at the bottom left */
   .cap-switch { position: fixed; left: 12px; bottom: 12px; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 5px 8px;
     background: #fdfaf5; border: 1px solid #c8bfaa; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
     font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #7a7268; }
@@ -874,9 +874,11 @@
   const PRIVATE_CATS = new Set(["Familiari", "Amici", "Compagni di guerra e di prigionia"]);
   const SIDE_TEXT = {
     relation: { top: "Private life", bottom: "Literary and working world",
-                cueTop: "· less active people of his private life", cueBottom: "· less active people of his literary and working world" },
+                cueTop: "· to see more about Gadda's private life", cueBottom: "· to see more about his literary and working world",
+                quietTop: "Gadda's private life", quietBottom: "his literary and working world" },
     time: { top: "First part of his life", bottom: "Second part",
-            cueTop: "· less active people of the first part of Gadda's life", cueBottom: "· less active people of the second part" },
+            cueTop: "· to see more people from the first part of Gadda's life", cueBottom: "· to see more people from the second part",
+            quietTop: "the first part of his life", quietBottom: "the second part" },
   };
   let sideMode = "relation";
   try { if (localStorage.getItem("gaddaline-sides") === "time") sideMode = "time"; } catch (e) { /* storage unavailable */ }
@@ -1510,70 +1512,6 @@
       .classed("names-halo", window.__nameStyle === "halo")
       .classed("names-above", window.__nameStyle === "above")
       .style("--halo-w", (3.5 * unitsPerPx) + "px");
-    // what each side means (see sideMode). TEMPORARY: three looks to compare
-    // (capStyle, the A / B / C switch at the bottom left):
-    //  A — bigger, darker words up the window's left edge, with a bar in the side's colour
-    //  B — the same, and each half of the graph faintly tinted in its colour
-    //  C — two coloured tags right above and below Gadda's name, at the left edge
-    const capStyle = window.__capStyle || "A";
-    const SIDE_COLORS = sideMode === "relation" ? ["#a14a6e", "#7a3b1e"] : ["#5a5248", "#5a5248"];
-    const capRoom = capStyle === "C" ? 0 : 34 * unitsPerPx;
-    const sideCaps = svg.append("g").attr("class", "side-caps cap-" + capStyle);
-    let placeCapsExtra = () => {};
-    {
-      const names = yScale.domain().filter(n => !n.startsWith("__"));
-      const gi = names.indexOf("Gadda Carlo Emilio");
-      const above = names.slice(0, gi), below = names.slice(gi + 1);
-      const half = rowStep / 2;
-      const sides = [[above, SIDE_TEXT[sideMode].top, "↑"], [below, SIDE_TEXT[sideMode].bottom, "↓"]];
-      if (capStyle === "B") {
-        // the tint goes under everything
-        const tint = svg.insert("g", ":first-child").attr("class", "side-tint");
-        sides.forEach(([list], i) => {
-          if (!list.length) return;
-          const y0 = i === 0 ? margin.top : gaddaY + half * 0.6, y1 = i === 0 ? gaddaY - half * 0.6 : height - margin.bottom / 2;
-          tint.append("rect").attr("x", 0).attr("width", width).attr("y", y0).attr("height", Math.max(0, y1 - y0))
-            .attr("fill", SIDE_COLORS[i]).attr("opacity", 0.055);
-        });
-      }
-      if (capStyle === "A" || capStyle === "B") {
-        sides.forEach(([list, text, arrow], i) => {
-          if (!list.length) return;
-          const y0 = y(list[0]) - half, y1 = y(list[list.length - 1]) + half;
-          const g = sideCaps.append("g").attr("class", "side-cap");
-          g.append("line").attr("y1", y0 + 2 * unitsPerPx).attr("y2", y1 - 2 * unitsPerPx).attr("stroke", SIDE_COLORS[i]);
-          g.append("text")
-            .attr("transform", `translate(${-6 * unitsPerPx},${(y0 + y1) / 2}) rotate(-90)`)
-            .attr("text-anchor", "middle")
-            .attr("fill", SIDE_COLORS[i])
-            .style("font-size", (12 * unitsPerPx) + "px")
-            .text(i === 0 ? `${text} ${arrow}` : `${arrow} ${text}`);
-        });
-      }
-      if (capStyle === "C") {
-        // tags stacked with Gadda's name: ↑ private life / Gadda / ↓ work
-        const fs = 11 * unitsPerPx, padX = 7 * unitsPerPx, tagH = 18 * unitsPerPx;
-        const namePx = Math.max(8, Math.min(14, (Math.abs(yScale.step()) / unitsPerPx) * 0.8)); // as labelPx below
-        const off = namePx * 1.35 * unitsPerPx / 2 + tagH / 2 + 3 * unitsPerPx;
-        sides.forEach(([list, text, arrow], i) => {
-          if (!list.length) return;
-          const g = sideCaps.append("g").attr("class", "side-tag").attr("data-y", gaddaY + (i === 0 ? -off : off));
-          const r = g.append("rect").attr("rx", 3 * unitsPerPx).attr("height", tagH).attr("y", -tagH / 2)
-            .attr("fill", SIDE_COLORS[i]);
-          const t = g.append("text").attr("x", padX).attr("dominant-baseline", "central").attr("fill", "#fff")
-            .style("font-size", fs + "px").text(`${arrow} ${text}`);
-          r.attr("width", t.node().getComputedTextLength() + 2 * padX);
-        });
-        placeCapsExtra = () => {
-          const x0 = Math.max(margin.left, window.scrollX * unitsPerPx) + 6 * unitsPerPx;
-          sideCaps.selectAll(".side-tag").attr("transform", function () { return `translate(${x0},${this.getAttribute("data-y")})`; });
-        };
-      }
-    }
-    const placeSideCaps = () => {
-      if (capStyle === "C") { placeCapsExtra(); return; }
-      sideCaps.attr("transform", `translate(${window.scrollX * unitsPerPx + 26 * unitsPerPx},0)`);
-    };
     // the names sit in a fixed column on the left, one per row (like a
     // spreadsheet's frozen first column): a band in the page colour behind
     // them, with a thin edge, so the lines seem to start where it ends
@@ -1671,7 +1609,7 @@
     pinLabels = () => {
       const pad = 6 * unitsPerPx;
       const startGap = 2 * pad; // clear of the birth dot at the line's start
-      const leftEdge = Math.max(margin.left, window.scrollX * unitsPerPx + capRoom) + pad;
+      const leftEdge = Math.max(margin.left, window.scrollX * unitsPerPx) + pad;
       const rightEdge = (window.scrollX + window.innerWidth) * unitsPerPx - pad;
       if (NAMES_IN_MARGIN) {
         // every name at the window's left edge, at the height of its row,
@@ -1775,7 +1713,6 @@
         n.__box.setAttribute("visibility", ok ? "visible" : "hidden");
         if (ok) kept.push(box);
       });
-      placeSideCaps();
     };
     pinLabels();
     const shownNames = new Set(shownCorrespondents.map(d => d.name));
@@ -2665,10 +2602,9 @@
     const svgKids = [...svg.node().children];
     const axisIdx = svgKids.findIndex(n => n.querySelector && n.querySelector(".time-label"));
     svgKids.slice(axisIdx + 1)
-      .filter(n => n.tagName !== "clipPath" && !n.classList.contains("label-layer") && !n.classList.contains("side-caps"))
+      .filter(n => n.tagName !== "clipPath" && !n.classList.contains("label-layer"))
       .forEach(n => n.setAttribute("clip-path", "url(#timeline-clip)"));
     svg.select(".label-layer").raise();
-    svg.select(".side-caps").raise(); // the side words sit in the margin, over everything
     slideHalf();
     if (window.__syncReset) window.__syncReset();
     // after a scroll step, the half that changed fades in (it doesn't slide:
@@ -3655,28 +3591,12 @@
     .attr("value", r => r.key)
     .property("selected", r => r.file === thisFile)
     .text(r => r.label);
-  // TEMPORARY: the A / B / C switch for the side labels (see capStyle)
-  try { window.__capStyle = localStorage.getItem("gaddaline-capstyle") || "A"; } catch (e) { window.__capStyle = "A"; }
+  // TEMPORARY: the Names switch (see the name styles in render)
   {
     const sw = document.createElement("div");
     sw.className = "cap-switch";
-    sw.innerHTML = "Labels ";
-    ["A", "B", "C"].forEach(k => {
-      const b = document.createElement("button");
-      b.type = "button"; b.textContent = k;
-      b.title = { A: "Bigger words up the left edge", B: "The same, with each half tinted", C: "Tags above and below Gadda's name" }[k];
-      b.classList.toggle("active", k === window.__capStyle);
-      b.addEventListener("click", () => {
-        window.__capStyle = k;
-        try { localStorage.setItem("gaddaline-capstyle", k); } catch (e) {}
-        sw.querySelectorAll("button:not([data-names])").forEach(x => x.classList.toggle("active", x.textContent === k));
-        rerenderKeepingSelection();
-      });
-      sw.appendChild(b);
-    });
     // names: box / halo / above
     try { window.__nameStyle = localStorage.getItem("gaddaline-namestyle") || "box"; } catch (e) { window.__nameStyle = "box"; }
-    const sep = document.createElement("span"); sep.className = "sep"; sw.appendChild(sep);
     sw.appendChild(document.createTextNode("Names "));
     [["box", "Box"], ["halo", "Halo"], ["above", "Above"]].forEach(([k, label]) => {
       const b = document.createElement("button");
@@ -3720,6 +3640,9 @@
     const top = document.querySelector("#cue-top .cue-txt > span"), bottom = document.querySelector("#cue-bottom .cue-txt > span");
     if (top) top.textContent = t.cueTop;
     if (bottom) bottom.textContent = t.cueBottom;
+    const qt = document.querySelector("#cue-top .cue-quiet"), qb = document.querySelector("#cue-bottom .cue-quiet");
+    if (qt) qt.textContent = "↑ " + t.quietTop;
+    if (qb) qb.textContent = "↓ " + t.quietBottom;
   }
   window.addEventListener("load", syncCueText);
   // switching between reparti happens from the browse page's top tab bar;
@@ -4164,8 +4087,8 @@
     });
   });
 </script>
-<div class="cue cue-top" id="cue-top" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 13V2M1 5.5 5 1.5 9 5.5"/></svg><span class="cue-txt"><b>Scroll up</b> <span>· less active people of the first part of Gadda's life</span></span></div>
-<div class="cue cue-bottom" id="cue-bottom" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 1v11M1 8.5 5 12.5 9 8.5"/></svg><span class="cue-txt"><b>Scroll down</b> <span>· less active people of the second part</span></span></div>
+<div class="cue cue-top" id="cue-top" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 13V2M1 5.5 5 1.5 9 5.5"/></svg><span class="cue-txt"><b>Scroll up</b> <span>· to see more about Gadda's private life</span></span><span class="cue-quiet">↑ Gadda's private life</span></div>
+<div class="cue cue-bottom" id="cue-bottom" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 1v11M1 8.5 5 12.5 9 8.5"/></svg><span class="cue-txt"><b>Scroll down</b> <span>· to see more about his literary and working world</span></span><span class="cue-quiet">↓ his literary and working world</span></div>
 <div class="cue cue-x" id="cue-x" aria-hidden="true"><svg width="34" height="12" viewBox="0 0 34 12"><path class="arr" d="M5 2 1 6l4 4M1 6h32M29 2l4 4-4 4"/></svg><span class="cue-txt"><b>Shift + scroll</b><br><span>or swipe sideways · move through the years</span></span></div>
 <script>
   // gesture cues: shown on opening; each disappears once its gesture is used
@@ -4181,12 +4104,21 @@
       if (k === "x") return document.documentElement.scrollWidth > window.innerWidth + 4;
       return !window.__canSlide || window.__canSlide();
     }
-    function sync() { Object.keys(ids).forEach(k => { const e = el(k); if (e) e.classList.toggle("on", canShow(k)); }); }
+    // once the up / down scroll has been used, its hint doesn't vanish: it
+    // stays as a quiet line of text saying what that side of the graph is
+    const quiet = k => !!(k !== "x" && used[k] && (!window.__canSlide || window.__canSlide()));
+    function sync() {
+      Object.keys(ids).forEach(k => {
+        const e = el(k); if (!e) return;
+        e.classList.toggle("quiet", quiet(k));
+        e.classList.toggle("on", !!(canShow(k) || quiet(k)));
+      });
+    }
     window.__cueUsed = function (k) {
       if (used[k]) return;
       used[k] = true;
       try { localStorage.setItem(KEY, JSON.stringify(used)); } catch (e) { /* this visit only */ }
-      const e = el(k); if (e) e.classList.remove("on");
+      sync();
     };
     window.__cueSync = sync;
     window.addEventListener("load", () => setTimeout(sync, 400));
