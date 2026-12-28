@@ -567,6 +567,46 @@
     box-shadow: 0 4px 14px rgba(0,0,0,0.18);
     opacity: 0; transition: opacity 0.6s ease;
   }
+  /* ---- layers to find your way through the years: Places (kept); Works and
+     Overview are switched off in the script (LAYER_MODE) ---- */
+  .tl-layers { position: fixed; left: 0; right: 0; z-index: 57; pointer-events: none; }
+  .tl-layers .lay-row { position: relative; height: 16px; overflow: hidden; pointer-events: none; }
+  .tl-layers .lay-inner { position: absolute; top: 0; left: 0; height: 100%; will-change: transform; }
+  .tl-place { position: absolute; top: 2px; height: 12px; border-radius: 2px; pointer-events: auto; cursor: pointer; overflow: hidden;
+    font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 12px; text-align: center;
+    color: rgba(26,24,20,0.72); white-space: nowrap; text-overflow: clip; box-shadow: inset -1px 0 0 rgba(255,255,255,0.7); }
+  .tl-place:hover { filter: brightness(0.94); }
+  .tl-work { position: absolute; border-radius: 2px; pointer-events: auto; cursor: pointer; overflow: hidden;
+    background: linear-gradient(to left, #1a6a40 var(--cap, 0px), rgba(26,106,64,0.22) var(--cap, 0px)); }
+  .tl-work span { position: absolute; left: 3px; top: 0; font-family: var(--mono); font-size: 7px; line-height: 8px; letter-spacing: 0.04em;
+    color: #123f27; white-space: nowrap; }
+  .tl-work:hover { background: linear-gradient(to left, #0f4a2b var(--cap, 0px), rgba(26,106,64,0.4) var(--cap, 0px)); }
+  .tl-overview .ov-work { position: absolute; height: 2px; background: rgba(26,106,64,0.55); border-radius: 1px; }
+  .tl-book { position: absolute; top: 1px; width: 8px; height: 13px; margin-left: -4px; pointer-events: auto; cursor: pointer; }
+  .tl-book svg { width: 8px; height: 13px; display: block; }
+  .tl-book:hover svg rect { fill: #0f4a2b; }
+  .tl-overview { position: relative; margin: 0 16px; height: 30px; pointer-events: auto; cursor: pointer;
+    background: #fdfaf5; border: 1px solid #c8bfaa; border-radius: 4px; overflow: hidden; }
+  .tl-overview .ov-place { position: absolute; top: 3px; height: 13px; overflow: hidden; border-radius: 1px;
+    font-family: var(--mono); font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 13px; text-align: center;
+    color: rgba(26,24,20,0.7); white-space: nowrap; box-shadow: inset -1px 0 0 rgba(255,255,255,0.8); }
+  .tl-overview .ov-book { position: absolute; top: 19px; width: 2px; height: 8px; margin-left: -1px; background: #1a6a40; border-radius: 1px; }
+  .tl-overview .ov-frame { position: absolute; top: 0; bottom: 0; border: 2px solid #1a1814; border-radius: 3px;
+    background: rgba(26,24,20,0.06); cursor: grab; box-sizing: border-box; min-width: 8px; }
+  .tl-overview .ov-frame.dragging { cursor: grabbing; background: rgba(26,24,20,0.1); }
+  .tl-overview .ov-end { position: absolute; bottom: 1px; font-family: var(--mono); font-size: 8px; color: #8c8374; pointer-events: none; }
+  .tl-tip { position: fixed; z-index: 80; pointer-events: none; max-width: 320px; padding: 0.35rem 0.55rem; border-radius: 4px;
+    background: #1a1814; color: #f5f0e8; font-family: var(--serif); font-size: 0.82rem; line-height: 1.3; box-shadow: 0 3px 10px rgba(0,0,0,0.2); }
+  .tl-tip[hidden] { display: none; }
+  .tl-tip .tt-y { font-family: var(--mono); font-size: 0.68rem; color: #c8bfaa; letter-spacing: 0.06em; }
+  .tl-tip .tt-p { color: #c8bfaa; font-size: 0.75rem; }
+  body { --layers-h: 0px; }
+  .cue-top, .cue-x.quiet { margin-top: var(--layers-h); }
+  .layer-switch { position: fixed; left: 12px; bottom: 12px; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 5px 8px;
+    background: #fdfaf5; border: 1px solid #c8bfaa; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #7a7268; }
+  .layer-switch button { font: inherit; text-transform: none; letter-spacing: 0.02em; border: 1px solid #c8bfaa; background: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer; color: #1a1814; }
+  .layer-switch button.active { background: #1a1814; color: #fff; border-color: #1a1814; }
   .cue.on { opacity: 1; }
   .cue .cue-quiet { display: none; }
   /* a used hint stays as quiet words, with the same page-coloured halo as
@@ -945,7 +985,15 @@
   }
 
 
-  const TOOLS_ROOM = 10; // the controls are in the app bar now: just a little air under the axis
+  let TOOLS_ROOM = 10; // the controls are in the app bar now: just a little air under the axis
+  // the year layers (Places / Works / Overview) ask for room under the axis,
+  // so the people's lines start below them instead of being covered
+  window.__setLayersRoom = px => {
+    const room = 10 + Math.round(px);
+    if (room === TOOLS_ROOM) return;
+    TOOLS_ROOM = room;
+    rerenderKeepingSelection();
+  };
   const APPBAR_H = 54;   // the app bar's height (see --appbar-h)
   function render(shownCorrespondents, initialSelected = []) {
     svg.selectAll("*").remove();
@@ -2578,6 +2626,7 @@
       .filter(n => n.tagName !== "clipPath" && !n.classList.contains("label-layer"))
       .forEach(n => n.setAttribute("clip-path", "url(#timeline-clip)"));
     svg.select(".label-layer").raise();
+    if (window.__layersRedraw) requestAnimationFrame(window.__layersRedraw); // the year layers follow the new scale
     slideHalf();
     if (window.__syncReset) window.__syncReset();
     // after a scroll step, the half that changed fades in (it doesn't slide:
@@ -2649,6 +2698,7 @@
   const NO_MONTH = 12;
   const MONTH_LABELS = { 1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun", 7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec" };
   let monthYear = null;          // the real year shown month by month, or null
+  window.__inYearView = () => monthYear != null; // for the year layers (they hide in a year's view)
   let monthTables = null;        // table → its month version for monthYear
   let monthStats = new Map();    // name → { units: [months], count }
   // a letter's time unit: its year, or in the year view its month
@@ -4039,6 +4089,197 @@
       });
     });
   });
+</script>
+<script>
+  // ---- layers to find your way through the years ----
+  // KEPT (user, 2026-12-28): Places, always on. Works and Overview stay here
+  // switched off (LAYER_MODE) while the user rethinks the works layer.
+  //  Places   — a thin strip under the years: where Gadda was (the place he
+  //             wrote from, or where letters reached him; the war years
+  //             grouped). Click a stretch to go there.
+  //  Works    — each work's life span, in stacked rows: from its first piece
+  //             in a magazine to the book (a darker end = the book's year);
+  //             hover for the details, click to go there. The miscellanies
+  //             (SD Scritti dispersi, DT Pagine di divulgazione tecnica) are
+  //             left out: they are collections of scattered pieces, not works.
+  //  Overview — Gadda's whole life in one slim bar, with both layers in it
+  //             and a frame for the part on screen: drag it, or click the bar.
+  // Built from items.json (letters' places; primary bibliography "Libri e
+  // raccolte d'autore" up to 1973).
+  (function () {
+    const DATA = {"runs":[{"place":"Milano","start":1893,"end":1914,"letters":10},{"place":"War and prison","start":1915,"end":1918,"letters":149},{"place":"Milano","start":1919,"end":1922,"letters":109},{"place":"Buenos Aires","start":1923,"end":1923,"letters":42},{"place":"Milano","start":1924,"end":1925,"letters":14},{"place":"Roma","start":1926,"end":1927,"letters":48},{"place":"Milano","start":1928,"end":1928,"letters":41},{"place":"Terni","start":1929,"end":1929,"letters":28},{"place":"Roma","start":1930,"end":1930,"letters":30},{"place":"Milano","start":1931,"end":1932,"letters":135},{"place":"Roma","start":1933,"end":1934,"letters":71},{"place":"Milano","start":1935,"end":1936,"letters":91},{"place":"Roma","start":1937,"end":1937,"letters":24},{"place":"Milano","start":1938,"end":1940,"letters":200},{"place":"Firenze","start":1941,"end":1950,"letters":213},{"place":"Roma","start":1951,"end":1973,"letters":577}],"books":[{"year":1931,"title":"La Madonna dei Filosofi","id":"1931-1","pub":"Edizioni di Solaria · Firenze"},{"year":1933,"title":"Gli impianti termoelettrici della Città del Vaticano","id":"1933-1","pub":"Stab. Arti Grafiche Alfieri e Lacroix · Milano"},{"year":1934,"title":"Il castello di Udine","id":"1934-2","pub":"Edizioni di Solaria · Firenze"},{"year":1938,"title":"Opere e Studi - Quattro Artisti","id":"1938-2","pub":"Edizioni della Colomba · Milano"},{"year":1939,"title":"Le meraviglie d’Italia","id":"1939-5","pub":"Parenti · Firenze"},{"year":1943,"title":"Gli anni","id":"1943-5","pub":"Parenti · Firenze"},{"year":1944,"title":"L’Adalgisa – Disegni milanesi","id":"1944","pub":"Le Monnier · Firenze"},{"year":1952,"title":"Il primo libro delle Favole","id":"1952-3","pub":"Pozza · Venezia"},{"year":1953,"title":"Norme per la redazione di un testo radiofonico","id":"1953-5","pub":"Edizioni Radio Italiana · Torino"},{"year":1953,"title":"Novelle dal Ducato in fiamme","id":"1953-3","pub":"Vallecchi · Firenze"},{"year":1955,"title":"Giornale di guerra e di prigionia","id":"1955-1","pub":"Sansoni · Firenze"},{"year":1955,"title":"I sogni la folgore","id":"1955-4","pub":"Einaudi · Torino"},{"year":1957,"title":"Quer pasticciaccio brutto de via Merulana","id":"1957-6","pub":"Garzanti · Milano"},{"year":1958,"title":"I viaggi la morte","id":"1958-3","pub":"Garzanti · Milano"},{"year":1961,"title":"Verso la Certosa","id":"1961-1","pub":"Ricciardi · Milano, Napoli"},{"year":1963,"title":"Accoppiamenti giudiziosi (I Racconti 1924-1958)","id":"1963-3","pub":"Garzanti · Milano"},{"year":1963,"title":"La cognizione del dolore","id":"1963-4","pub":"Einaudi · Torino"},{"year":1964,"title":"I Luigi di Francia","id":"1964-1","pub":"Garzanti · Milano"},{"year":1964,"title":"Le meraviglie d’Italia – Gli anni","id":"1964-2","pub":"Einaudi · Torino"},{"year":1965,"title":"Giornale di guerra e di prigionia","id":"1965-2","pub":"Einaudi · Torino"},{"year":1967,"title":"Eros e Priapo (da furore a cenere)","id":"1967-2","pub":"Garzanti · Milano"},{"year":1967,"title":"Il guerriero, l’amazzone, lo spirito della poesia nel verso immortale del Foscolo – Conversazione a tre voci","id":"1967-1","pub":"Garzanti · Milano"},{"year":1970,"title":"La cognizione del dolore","id":"1970-1","pub":"Einaudi · Torino"},{"year":1970,"title":"La meccanica","id":"1970-3","pub":"Garzanti · Milano"},{"year":1971,"title":"Novella seconda","id":"1971-3","pub":"Garzanti · Milano"}],"works":[{"sigla":"MdF","title":"La Madonna dei Filosofi","start":1926,"end":1931,"firstTitle":"Studi imperfetti: L’ortolano di Rapallo, Certezza, La morte di Puk, Sogno ligure","firstVenue":"Solaria · Firenze","bookPub":"Edizioni di Solaria · Firenze","pieces":7,"bookId":"1931-1","lane":0},{"sigla":"VM","title":"I viaggi la morte","start":1927,"end":1958,"firstTitle":"I viaggi, la morte","firstVenue":"Solaria · Firenze","bookPub":"Garzanti · Milano","pieces":32,"bookId":"1958-3","lane":1},{"sigla":"AG","title":"Accoppiamenti giudiziosi (I Racconti – 1924-1958)","start":1931,"end":1963,"firstTitle":"San Giorgio in casa Brocchi","firstVenue":"Solaria · Firenze","bookPub":"Garzanti · Milano","pieces":29,"bookId":"1963-3","lane":2},{"sigla":"CdU","title":"Il castello di Udine","start":1931,"end":1934,"firstTitle":"Tirreno in crociera","firstVenue":"L’Ambrosiano · Milano","bookPub":"Edizioni di Solaria · Firenze","pieces":20,"bookId":"1934-2","lane":3},{"sigla":"M","title":"La meccanica","start":1932,"end":1970,"firstTitle":"La Meccanica: Le nuovissime armi – Papà e mamma – L’armata se ne va","firstVenue":"Solaria · Firenze","bookPub":"Garzanti · Milano","pieces":3,"bookId":"1970-3","lane":0},{"sigla":"CdD","title":"La cognizione del dolore","start":1932,"end":1963,"firstTitle":"Autunno [poem]","firstVenue":"Solaria · Firenze","bookPub":"Einaudi · Torino","pieces":18,"bookId":"1963-4","lane":4},{"sigla":"MdI","title":"Le meraviglie d'Italia","start":1934,"end":1939,"firstTitle":"La mostra d’arte sacra – Consensi e dissensi.","firstVenue":"Arte Sacra · Roma","bookPub":"Parenti · Firenze","pieces":29,"bookId":"1939-5","lane":5},{"sigla":"VlC","title":"Verso la Certosa","start":1935,"end":1961,"firstTitle":"Alla Borsa di Milano","firstVenue":"L'Ambrosiano · Milano","bookPub":"Ricciardi · Milano, Napoli","pieces":18,"bookId":"1961-1","lane":3},{"sigla":"A","title":"Gli Anni","start":1936,"end":1943,"firstTitle":"Sul Duomo di Como","firstVenue":"Gazzetta del Popolo · Torino","bookPub":"Parenti · Firenze","pieces":11,"bookId":"1943-5","lane":6},{"sigla":"PLF","title":"Il primo libro delle Favole","start":1939,"end":1952,"firstTitle":"Favole.","firstVenue":"Campo di Marte · Firenze","bookPub":"Pozza · Venezia","pieces":4,"bookId":"1952-3","lane":7},{"sigla":"L'A","title":"L'Adalgisa","start":1940,"end":1944,"firstTitle":"Claudio disimpara a vivere","firstVenue":"La Nazione · Firenze","bookPub":"Le Monnier · Firenze","pieces":16,"bookId":"1944","lane":5},{"sigla":"QP","title":"Quer pasticciaccio brutto de via Merulana","start":1946,"end":1957,"firstTitle":"Quer pasticciaccio brutto de via Merulana (II)","firstVenue":"Letteratura · Firenze","bookPub":"Garzanti · Milano","pieces":11,"bookId":"1957-6","lane":5},{"sigla":"LdF","title":"I Luigi di Francia","start":1952,"end":1964,"firstTitle":"I quattro Luigi: Luigi XIII","firstVenue":"Radiocorriere · Roma","bookPub":"Garzanti · Milano","pieces":6,"bookId":"1964-1","lane":6},{"sigla":"GGP","title":"Giornale di guerra e di prigionia","start":1953,"end":1955,"firstTitle":"Visita del Nunzio Apostolico al Campo di Celle (Dalle «Note autobiografiche redatte in Celle Lager»)","firstVenue":"Letteratura · Firenze","bookPub":"Sansoni · Firenze","pieces":6,"bookId":"1955-1","lane":7},{"sigla":"NdF","title":"Novelle dal Ducato in Fiamme","start":1953,"end":1953,"firstTitle":"Novelle dal Ducato in fiamme","firstVenue":"Vallecchi · Firenze","bookPub":"Vallecchi · Firenze","pieces":1,"bookId":"1953-3","lane":8},{"sigla":"EP","title":"Eros e Priapo (da furore a cenere)","start":1955,"end":1967,"firstTitle":"Il libro delle furie (I)","firstVenue":"Officina · Bologna","bookPub":"Garzanti · Milano","pieces":7,"bookId":"1967-2","lane":8},{"sigla":"SF","title":"I sogni e la folgore","start":1955,"end":1955,"firstTitle":"I sogni la folgore","firstVenue":"Einaudi · Torino","bookPub":"Einaudi · Torino","pieces":1,"bookId":"1955-4","lane":9},{"sigla":"GASP","title":"Il guerriero, l'amazzone, lo spirito della poesia nel verso immortale del Foscolo – Conversazione a tre voci","start":1959,"end":1967,"firstTitle":"Il guerriero, l’amazzone, lo spirito della poesia nel verso immortale del Foscolo – Conversazione a tre voci","firstVenue":"Paragone · Firenze","bookPub":"Garzanti · Milano","pieces":4,"bookId":"1967-1","lane":1},{"sigla":"NS","title":"Novella Seconda","start":1971,"end":1971,"firstTitle":"Novella seconda","firstVenue":"Garzanti · Milano","bookPub":"Garzanti · Milano","pieces":1,"bookId":"1971-3","lane":0}]};
+    const PLACE_COLORS = { "Milano": "#e3cdb6", "Roma": "#e6c7cc", "Firenze": "#cfdcc3", "Buenos Aires": "#c6dbe2",
+      "War and prison": "#d8d2c6", "Terni": "#ecdcb4" };
+    const placeColor = p => PLACE_COLORS[p] || "#e4ddd0";
+    const placeLabel = p => (p === "War and prison" ? "War" : p); // short, in the strips (the tip has it in full)
+    const LAYER_MODE = "places"; // "places" | "works" | "overview" | "off"
+    let mode = LAYER_MODE;
+
+    const box = document.createElement("div"); box.className = "tl-layers"; document.body.appendChild(box);
+    const tip = document.createElement("div"); tip.className = "tl-tip"; tip.hidden = true; document.body.appendChild(tip);
+    const showTip = (ev, html) => { tip.innerHTML = html; tip.hidden = false; moveTip(ev); };
+    const moveTip = ev => {
+      const w = tip.offsetWidth;
+      tip.style.left = Math.min(ev.clientX + 12, window.innerWidth - w - 8) + "px";
+      tip.style.top = (ev.clientY + 16) + "px";
+    };
+    const hideTip = () => { tip.hidden = true; };
+    const booksByYear = d3.group(DATA.books, b => b.year);
+    const LANE_H = 8, LANE_GAP = 1;
+    const nLanes = d3.max(DATA.works, w => w.lane) + 1;
+    const worksH = 4 + nLanes * (LANE_H + LANE_GAP);
+    const workTip = w => `<div class="tt-y">${w.start === w.end ? w.end : w.start + " → " + w.end}</div>` +
+      `<div><i>${w.title}</i> <span class="tt-p">(${w.sigla})</span></div>` +
+      (w.start < w.end ? `<div class="tt-p">first piece ${w.start}: «${w.firstTitle}», ${w.firstVenue}</div>` : "") +
+      `<div class="tt-p">book ${w.end}: ${w.bookPub} · ${w.pieces} ${w.pieces === 1 ? "item" : "items"} in the bibliography</div>`;
+    const bookTip = y => `<div class="tt-y">${y}</div>` + booksByYear.get(y).map(b => `<div><i>${b.title}</i> <span class="tt-p">${b.pub}</span></div>`).join("");
+    const placeTip = r => `<div class="tt-y">${r.start === r.end ? r.start : r.start + "–" + r.end}</div><div>${r.place === "War and prison" ? "War and prison (Parma, Edolo, Asiago, Turin, Rastatt, Celle)" : r.place}</div>`;
+
+    // the graph's geometry, read from the main drawing
+    const graphSvg = () => { const t = document.querySelector(".time-label"); return t && t.ownerSVGElement; };
+    function geom() {
+      const g = graphSvg();
+      if (!g || !zoomState) return null;
+      const r = g.getBoundingClientRect();
+      const upp = zoomState.unitsPerPx;
+      return { r, upp, x: zoomState.x, top: r.top + margin.top / upp + 3,
+               docX: y => zoomState.x(y) / upp,                       // from the svg's left edge
+               screenX: y => r.left + zoomState.x(y) / upp,
+               yearAt: sx => zoomState.x.invert((sx - r.left) * upp) };
+    }
+    function centreOn(year) {
+      const g = geom(); if (!g) return;
+      window.scrollTo(Math.max(0, window.scrollX + g.screenX(year) - window.innerWidth / 2), window.scrollY);
+    }
+    const bookSvg = '<svg viewBox="0 0 8 13"><rect x="0.5" y="0.5" width="7" height="12" rx="1" fill="#1a6a40"/><rect x="1.6" y="1.6" width="0.9" height="9.8" fill="#f5f0e8" opacity="0.55"/></svg>';
+
+    let inner = null, frame = null, ovScale = null;
+    let room = 0; // the room the layer takes under the axis (the graph moves down by it)
+    function build() {
+      box.innerHTML = ""; inner = null; frame = null; ovScale = null; room = 0;
+      const g = geom();
+      const hidden = mode === "off" || !g || (window.__inYearView && window.__inYearView());
+      if (hidden) { document.body.style.setProperty("--layers-h", "0px"); if (window.__setLayersRoom) window.__setLayersRoom(0); return; }
+      box.style.top = g.top + "px";
+      const [y0, y1] = g.x.domain();
+      if (mode === "places" || mode === "works") {
+        const row = document.createElement("div"); row.className = "lay-row";
+        inner = document.createElement("div"); inner.className = "lay-inner";
+        row.appendChild(inner); box.appendChild(row);
+        if (mode === "places") {
+          DATA.runs.forEach(r => {
+            const a = Math.max(r.start, y0), b = Math.min(r.end + 1, y1);
+            if (b <= a) return;
+            const d = document.createElement("div"); d.className = "tl-place";
+            const left = g.docX(a), w = g.docX(b) - left;
+            d.style.left = left + "px"; d.style.width = Math.max(1, w - 1) + "px";
+            d.style.background = placeColor(r.place);
+            d.textContent = w > 46 ? placeLabel(r.place) : "";
+            d.addEventListener("mouseenter", ev => showTip(ev, placeTip(r)));
+            d.addEventListener("mousemove", moveTip); d.addEventListener("mouseleave", hideTip);
+            d.addEventListener("click", () => { hideTip(); centreOn((a + b) / 2); });
+            inner.appendChild(d);
+          });
+        } else {
+          row.style.height = worksH + "px";
+          DATA.works.forEach(w => {
+            const a = Math.max(w.start, y0), b = Math.min(w.end + 1, y1);
+            if (b <= a) return;
+            const d = document.createElement("div"); d.className = "tl-work";
+            const left = g.docX(a), wd = g.docX(b) - left, cap = g.docX(w.end + 1) - g.docX(w.end);
+            d.style.left = left + "px"; d.style.width = Math.max(3, wd - 1) + "px";
+            d.style.top = (2 + w.lane * (LANE_H + LANE_GAP)) + "px"; d.style.height = LANE_H + "px";
+            d.style.setProperty("--cap", Math.min(cap, wd) + "px");
+            const label = wd > 150 ? `${w.sigla} · ${w.title}` : wd > 26 ? w.sigla : "";
+            d.innerHTML = `<span>${label}</span>`;
+            d.addEventListener("mouseenter", ev => showTip(ev, workTip(w)));
+            d.addEventListener("mousemove", moveTip); d.addEventListener("mouseleave", hideTip);
+            d.addEventListener("click", () => { hideTip(); centreOn((a + b) / 2); });
+            inner.appendChild(d);
+          });
+        }
+        const h = mode === "works" ? worksH : 16;
+        document.body.style.setProperty("--layers-h", (h + 2) + "px");
+        room = h + 4;
+      } else if (mode === "overview") {
+        const ov = document.createElement("div"); ov.className = "tl-overview"; box.appendChild(ov);
+        const W = () => ov.clientWidth;
+        ovScale = y => (y - y0) / (y1 - y0) * W();
+        const invert = px => y0 + px / W() * (y1 - y0);
+        DATA.runs.forEach(r => {
+          const a = Math.max(r.start, y0), b = Math.min(r.end + 1, y1);
+          if (b <= a) return;
+          const d = document.createElement("div"); d.className = "ov-place";
+          d.style.left = ovScale(a) + "px"; d.style.width = Math.max(1, ovScale(b) - ovScale(a)) + "px";
+          d.style.background = placeColor(r.place);
+          d.textContent = ovScale(b) - ovScale(a) > 30 ? placeLabel(r.place) : "";
+          d.addEventListener("mouseenter", ev => showTip(ev, placeTip(r)));
+          d.addEventListener("mousemove", moveTip); d.addEventListener("mouseleave", hideTip);
+          ov.appendChild(d);
+        });
+        // the works' life spans, as hair-thin rows under the places
+        DATA.works.forEach(w => {
+          const a = Math.max(w.start, y0), b = Math.min(w.end + 1, y1);
+          if (b <= a) return;
+          const d = document.createElement("div"); d.className = "ov-work";
+          d.style.left = ovScale(a) + "px"; d.style.width = Math.max(2, ovScale(b) - ovScale(a) - 1) + "px";
+          d.style.top = (19 + w.lane * 3) + "px";
+          d.addEventListener("mouseenter", ev => showTip(ev, workTip(w)));
+          d.addEventListener("mousemove", moveTip); d.addEventListener("mouseleave", hideTip);
+          ov.appendChild(d);
+        });
+        [[y0, "left:4px"], [y1, "right:4px"]].forEach(([y, pos]) => {
+          const e = document.createElement("span"); e.className = "ov-end"; e.style.cssText = pos; e.textContent = Math.round(y); ov.appendChild(e);
+        });
+        frame = document.createElement("div"); frame.className = "ov-frame"; ov.appendChild(frame);
+        // click the bar: that year comes to the middle of the window
+        ov.addEventListener("click", ev => {
+          if (ev.target === frame || dragged) return;
+          const r = ov.getBoundingClientRect();
+          hideTip(); centreOn(invert(ev.clientX - r.left));
+        });
+        // drag the frame: the graph follows
+        let dragged = false;
+        frame.addEventListener("pointerdown", ev => {
+          ev.preventDefault(); dragged = false;
+          frame.setPointerCapture(ev.pointerId); frame.classList.add("dragging");
+          const startX = ev.clientX, startScroll = window.scrollX, gg = geom();
+          // overview px → page px: (years per overview px) × (page px per year)
+          const pagePxPerOvPx = (y1 - y0) / W() * (gg.docX(y0 + 1) - gg.docX(y0));
+          const move = e => { dragged = true; window.scrollTo(Math.max(0, startScroll + (e.clientX - startX) * pagePxPerOvPx), window.scrollY); };
+          const up = () => { frame.classList.remove("dragging"); frame.removeEventListener("pointermove", move); frame.removeEventListener("pointerup", up); setTimeout(() => { dragged = false; }, 0); };
+          frame.addEventListener("pointermove", move); frame.addEventListener("pointerup", up);
+        });
+        ov.style.height = (22 + nLanes * 3 + 4) + "px";
+        document.body.style.setProperty("--layers-h", (22 + nLanes * 3 + 8) + "px");
+        room = 22 + nLanes * 3 + 8;
+      }
+      place();
+      if (window.__setLayersRoom) window.__setLayersRoom(room);
+    }
+    // on scroll: only move things (cheap)
+    function place() {
+      const g = geom(); if (!g) return;
+      if (inner) inner.style.transform = `translateX(${g.r.left}px)`;
+      // a work's name stays in view while its bar runs past the window's left edge
+      if (inner && mode === "works") inner.querySelectorAll(".tl-work").forEach(el => {
+        const sp = el.firstChild; if (!sp || !sp.textContent) return;
+        const left = g.r.left + el.offsetLeft, w = el.offsetWidth;
+        sp.style.left = Math.max(3, Math.min(6 - left, w - sp.offsetWidth - 3)) + "px";
+      });
+      if (frame && ovScale) {
+        const [y0, y1] = g.x.domain();
+        const a = Math.max(y0, g.yearAt(0)), b = Math.min(y1, g.yearAt(window.innerWidth));
+        frame.style.left = ovScale(a) + "px";
+        frame.style.width = Math.max(8, ovScale(b) - ovScale(a)) + "px";
+      }
+    }
+    window.__layersRedraw = build;
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", () => setTimeout(build, 120));
+    window.addEventListener("load", () => setTimeout(build, 300));
+
+  })();
 </script>
 <div class="cue cue-top" id="cue-top" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 13V2M1 5.5 5 1.5 9 5.5"/></svg><span class="cue-txt"><b>Scroll up</b> <span>· to see more about Gadda's private life</span></span><span class="cue-quiet">↑ Gadda's private life</span></div>
 <div class="cue cue-bottom" id="cue-bottom" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 1v11M1 8.5 5 12.5 9 8.5"/></svg><span class="cue-txt"><b>Scroll down</b> <span>· to see more about his literary and working world</span></span><span class="cue-quiet">↓ his literary and working world</span></div>
