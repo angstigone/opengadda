@@ -568,6 +568,8 @@
   .cue.on { opacity: 1; }
   .cue b { font-weight: 500; color: #fff; }
   .cue .cue-txt span { color: #c8bfaa; }
+  .side-caps text { font-family: 'DM Mono', monospace; letter-spacing: 0.14em; text-transform: uppercase; fill: #8c8374; pointer-events: none; }
+  .side-caps line { stroke: #c8bfaa; stroke-width: 1; vector-effect: non-scaling-stroke; }
   .cue-top, .cue-bottom { left: calc((var(--side-w) + 100vw) / 2); transform: translateX(-50%); }
   .cue-top { top: calc(var(--appbar-h) + 44px); }
   .cue-bottom { bottom: calc(var(--legend-h, 0px) + 18px); }
@@ -841,7 +843,25 @@
   // (+1 = scrolled down: the rows of that half move up one row; -1 = scrolled
   // up: they move down one row); used once by the next drawing
   let slide = null;
-  const ROWS_TOP = 6, ROWS_BOTTOM = 5; // rows on each side (more room per line than 8 + 7)
+  let ROWS_TOP = 6, ROWS_BOTTOM = 5; // rows on each side (more room per line than 8 + 7)
+  // what the two sides mean (the Sides switch in the sidebar, remembered):
+  //  "relation" — Gadda's PRIVATE life above his line (family, friends, war and
+  //               prison companions), his literary and working world below
+  //               (literary contacts, publishers, engineering, Varia, and the
+  //               people known only from books and publications)
+  //  "time"     — the earlier version: the first half of his life above, by
+  //               the average date of each person's contacts
+  const PRIVATE_CATS = new Set(["Familiari", "Amici", "Compagni di guerra e di prigionia"]);
+  const SIDE_TEXT = {
+    relation: { top: "Private life", bottom: "Literary and working world",
+                cueTop: "· less active people of his private life", cueBottom: "· less active people of his literary and working world" },
+    time: { top: "First part of his life", bottom: "Second part",
+            cueTop: "· less active people of the first part of Gadda's life", cueBottom: "· less active people of the second part" },
+  };
+  let sideMode = "relation";
+  try { if (localStorage.getItem("gaddaline-sides") === "time") sideMode = "time"; } catch (e) { /* storage unavailable */ }
+  const applySideRows = () => { if (sideMode === "relation") { ROWS_TOP = 5; ROWS_BOTTOM = 6; } else { ROWS_TOP = 6; ROWS_BOTTOM = 5; } };
+  applySideRows();
   // scrolling up/down slides through time: everyone lined up by the average
   // date of their contact with Gadda, WINDOW_SIZE of them drawn at a time.
   // windowStart = null: the usual view (the most active); a number: the
@@ -917,13 +937,17 @@
       // the two halves, by average date (years, or months in the year view)
       const avg = d => (d.interactions && d.interactions.length ? d3.mean(d.interactions) : Infinity);
       const byDate = [...eligible].sort((a, b) => avg(a) - avg(b) || a.name.localeCompare(b.name));
-      const nE = Math.ceil(byDate.length / 2);
-      earlyNames = new Set(byDate.slice(0, nE).map(d => d.name));
+      // the upper side: his private life, or the first half by date (see sideMode)
+      const upper = sideMode === "relation"
+        ? byDate.filter(d => PRIVATE_CATS.has(letterCategoria[d.name]))
+        : byDate.slice(0, Math.ceil(byDate.length / 2));
+      earlyNames = new Set(upper.map(d => d.name));
+      const nE = upper.length;
       const act = d => d.weight ?? 0;
-      // the column, top to bottom: first part from least to most active,
-      // [Gadda], second part from most to least active
-      const early = byDate.slice(0, nE).sort((a, b) => act(a) - act(b) || a.name.localeCompare(b.name));
-      const late = byDate.slice(nE).sort((a, b) => act(b) - act(a) || a.name.localeCompare(b.name));
+      // the column, top to bottom: upper side from least to most active,
+      // [Gadda], lower side from most to least active
+      const early = upper.sort((a, b) => act(a) - act(b) || a.name.localeCompare(b.name));
+      const late = byDate.filter(d => !earlyNames.has(d.name)).sort((a, b) => act(b) - act(a) || a.name.localeCompare(b.name));
       windowLineup = [...early, ...late];
       windowInfo = { nE, nL: late.length };
     }
@@ -1458,6 +1482,30 @@
     // outline makes the line break around the text. Labels are drawn in one
     // layer on top, so no other line crosses them.
     const labelLayer = svg.append("g").attr("class", "label-layer");
+    // what each side means, written up the window's left edge beside its rows
+    // (it follows the scroll, see placeSideCaps; names start just right of it)
+    const capRoom = 16 * unitsPerPx;
+    const sideCaps = svg.append("g").attr("class", "side-caps");
+    {
+      const names = yScale.domain().filter(n => !n.startsWith("__"));
+      const gi = names.indexOf("Gadda Carlo Emilio");
+      const above = names.slice(0, gi), below = names.slice(gi + 1);
+      const half = rowStep / 2;
+      [[above, SIDE_TEXT[sideMode].top, "↑"], [below, SIDE_TEXT[sideMode].bottom, "↓"]].forEach(([list, text, arrow], i) => {
+        if (!list.length) return;
+        const y0 = y(list[0]) - half, y1 = y(list[list.length - 1]) + half;
+        const g = sideCaps.append("g").attr("class", "side-cap").datum({ mid: (y0 + y1) / 2 });
+        g.append("line").attr("y1", y0 + 2 * unitsPerPx).attr("y2", y1 - 2 * unitsPerPx);
+        g.append("text")
+          .attr("transform", `translate(${-4 * unitsPerPx},${(y0 + y1) / 2}) rotate(-90)`)
+          .attr("text-anchor", "middle")
+          .style("font-size", (9 * unitsPerPx) + "px")
+          .text(i === 0 ? `${text} ${arrow}` : `${arrow} ${text}`);
+      });
+    }
+    const placeSideCaps = () => {
+      sideCaps.attr("transform", `translate(${window.scrollX * unitsPerPx + 14 * unitsPerPx},0)`);
+    };
     // the names sit in a fixed column on the left, one per row (like a
     // spreadsheet's frozen first column): a band in the page colour behind
     // them, with a thin edge, so the lines seem to start where it ends
@@ -1555,7 +1603,7 @@
     pinLabels = () => {
       const pad = 6 * unitsPerPx;
       const startGap = 2 * pad; // clear of the birth dot at the line's start
-      const leftEdge = Math.max(margin.left, window.scrollX * unitsPerPx) + pad;
+      const leftEdge = Math.max(margin.left, window.scrollX * unitsPerPx + capRoom) + pad;
       const rightEdge = (window.scrollX + window.innerWidth) * unitsPerPx - pad;
       if (NAMES_IN_MARGIN) {
         // every name at the window's left edge, at the height of its row,
@@ -1658,6 +1706,7 @@
         n.__box.setAttribute("visibility", ok ? "visible" : "hidden");
         if (ok) kept.push(box);
       });
+      placeSideCaps();
     };
     pinLabels();
     const shownNames = new Set(shownCorrespondents.map(d => d.name));
@@ -3536,6 +3585,35 @@
     .attr("value", r => r.key)
     .property("selected", r => r.file === thisFile)
     .text(r => r.label);
+  // the Sides switch in the app bar (next to Show): what above / below
+  // Gadda's line means (see sideMode); the choice is remembered
+  const sidesFilter = document.createElement("div");
+  sidesFilter.className = "kind-filter side-filter";
+  [["relation", "Relationship", "Private life above Gadda's line, his literary and working world below"],
+   ["time", "Time", "The first part of his life above, the second below (by the average date of each person's contacts)"]]
+    .forEach(([mode, label, title]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label; b.title = title; b.dataset.mode = mode;
+      b.classList.toggle("active", mode === sideMode);
+      b.addEventListener("click", () => {
+        if (sideMode === mode) return;
+        sideMode = mode;
+        try { localStorage.setItem("gaddaline-sides", sideMode); } catch (e) { /* storage unavailable */ }
+        sidesFilter.querySelectorAll("button").forEach(x => x.classList.toggle("active", x.dataset.mode === sideMode));
+        applySideRows();
+        syncCueText();
+        offTop = 0; offBottom = 0; windowStart = null;
+        rerenderKeepingSelection();
+      });
+      sidesFilter.appendChild(b);
+    });
+  function syncCueText() {
+    const t = SIDE_TEXT[sideMode];
+    const top = document.querySelector("#cue-top .cue-txt > span"), bottom = document.querySelector("#cue-bottom .cue-txt > span");
+    if (top) top.textContent = t.cueTop;
+    if (bottom) bottom.textContent = t.cueBottom;
+  }
+  window.addEventListener("load", syncCueText);
   // switching between reparti happens from the browse page's top tab bar;
   // this section only holds the colour-dot hint, below the browsing tools
   const repartiSection = d3.select("#side-panel").append("section");
@@ -3840,7 +3918,7 @@
     window.__syncReset = () => { reset.hidden = !(offTop > 0 || offBottom > 0); };
     const group = (label, node) => { const g = el("div", "bar-group"); g.append(el("span", "bar-label", label), node); return g; };
     const parts = [search, pinned, chips, el("span", "bar-sep"), group("Show", kind),
-                   yearBar, el("span", "bar-spacer"), discover, ...others].filter(Boolean);
+                   group("Sides", sidesFilter), yearBar, el("span", "bar-spacer"), discover, ...others].filter(Boolean);
     parts.forEach(p => tools.appendChild(p));
     bar.append(title, tools, el("span", "bar-sep"), zoomCtl.node());
   })();
@@ -3923,7 +4001,7 @@
       // most active and stops there (offTop / offBottom never go below 0), so
       // nobody ever passes from one half to the other
       const before = overTop ? offTop : offBottom;
-      const nE = Math.ceil(lastEligible.length / 2), nL = lastEligible.length - nE;
+      const nE = windowInfo ? windowInfo.nE : Math.ceil(lastEligible.length / 2), nL = lastEligible.length - nE;
       if (overTop) offTop = Math.max(0, Math.min(nE - ROWS_TOP, offTop - steps));
       else offBottom = Math.max(0, Math.min(nL - ROWS_BOTTOM, offBottom + steps));
       // the rows of that half glide (only if something actually moved; at the
