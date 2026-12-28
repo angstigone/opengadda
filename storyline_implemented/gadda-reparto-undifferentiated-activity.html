@@ -567,8 +567,14 @@
   }
   .cue.on { opacity: 1; }
   .cue .cue-quiet { display: none; }
-  .cue.quiet { background: rgba(245,240,232,0.82); box-shadow: none; padding: 0.15rem 0.6rem; color: #8c8374;
-    font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  /* a used hint stays as quiet words, with the same page-coloured halo as
+     the names (no box): what each side is, and how to move through the years */
+  .cue.quiet { background: none; box-shadow: none; padding: 0; color: #7a7268;
+    font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase;
+    text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 5px var(--bg); }
+  /* the years one: top right, just under the axis, level with the top side's words */
+  .cue-x.quiet { flex-direction: row; max-width: none; border-radius: 0; padding: 0;
+    top: calc(var(--appbar-h) + 44px); transform: none; }
   .cue.quiet svg, .cue.quiet .cue-txt { display: none; }
   .cue.quiet .cue-quiet { display: inline; }
   .cue b { font-weight: 500; color: #fff; }
@@ -577,19 +583,13 @@
     color: #d6cdbd; opacity: 0.8; padding: 0 0.6rem; }
   .app-bar .side-filter button.active { color: #fff; opacity: 1; background: rgba(255,255,255,0.14); }
   .app-bar .side-filter button:hover { color: #fff; opacity: 1; }
-  /* TEMPORARY: name styles (box / halo / above) */
-  svg.names-halo .label-bg, svg.names-above .label-bg { visibility: hidden !important; }
-  svg.names-halo .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: var(--halo-w, 2px); stroke-linejoin: round; }
-  svg.names-above .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: calc(var(--halo-w, 2px) * 0.6); stroke-linejoin: round; }
+  /* names: no box behind them — a thin page-coloured outline around the
+     letters (the halo), so a line breaks only around the letter shapes
+     (chosen 2026-12-28) */
+  .label-bg { visibility: hidden !important; }
+  .label-layer .line-label { paint-order: stroke; stroke: var(--bg); stroke-width: var(--halo-w, 2px); stroke-linejoin: round; }
   /* Gadda's own name: light letters right on his black line */
-  svg.names-halo .label-layer .line-label.gadda-name, svg.names-above .label-layer .line-label.gadda-name { fill: var(--bg); stroke: none; }
-  .cap-switch .sep { width: 1px; height: 16px; background: #c8bfaa; margin: 0 4px; }
-  /* TEMPORARY: the Names switch at the bottom left */
-  .cap-switch { position: fixed; left: 12px; bottom: 12px; z-index: 60; display: flex; align-items: center; gap: 4px; padding: 5px 8px;
-    background: #fdfaf5; border: 1px solid #c8bfaa; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #7a7268; }
-  .cap-switch button { font: inherit; border: 1px solid #c8bfaa; background: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer; color: #1a1814; }
-  .cap-switch button.active { background: #1a1814; color: #fff; border-color: #1a1814; }
+  .label-layer .line-label.gadda-name { fill: var(--bg); stroke: none; }
   .cue-top, .cue-bottom { left: calc((var(--side-w) + 100vw) / 2); transform: translateX(-50%); }
   .cue-top { top: calc(var(--appbar-h) + 44px); }
   .cue-bottom { bottom: calc(var(--legend-h, 0px) + 18px); }
@@ -1504,14 +1504,8 @@
     // outline makes the line break around the text. Labels are drawn in one
     // layer on top, so no other line crosses them.
     const labelLayer = svg.append("g").attr("class", "label-layer");
-    // TEMPORARY: how a name stands out from the lines (the Names switch at the bottom left)
-    //  box   — a page-coloured box behind it (as before)
-    //  halo  — no box: a thin page-coloured outline around the letters only
-    //  above — no box: the name sits just above its line, which runs on unbroken
-    svg.classed("names-box", (window.__nameStyle || "box") === "box")
-      .classed("names-halo", window.__nameStyle === "halo")
-      .classed("names-above", window.__nameStyle === "above")
-      .style("--halo-w", (3.5 * unitsPerPx) + "px");
+    // the halo round the names (see .line-label in the CSS): 3.5 px on screen
+    svg.style("--halo-w", (3.5 * unitsPerPx) + "px");
     // the names sit in a fixed column on the left, one per row (like a
     // spreadsheet's frozen first column): a band in the page colour behind
     // them, with a thin edge, so the lines seem to start where it ends
@@ -1705,8 +1699,7 @@
         }
         n.__spot = spot;
         n.setAttribute("x", n.__spot.x);
-        // TEMPORARY name style "above": the name rests just above its line
-        n.setAttribute("y", window.__nameStyle === "above" && n.__data__.name !== "Gadda Carlo Emilio" ? sy - labelBoxH * 0.62 : sy);
+        n.setAttribute("y", sy);
         n.__box.setAttribute("x", n.__spot.x - 3 * unitsPerPx);
         n.__box.setAttribute("y", sy - labelBoxH / 2);
         n.setAttribute("visibility", ok ? "visible" : "hidden");
@@ -3591,28 +3584,6 @@
     .attr("value", r => r.key)
     .property("selected", r => r.file === thisFile)
     .text(r => r.label);
-  // TEMPORARY: the Names switch (see the name styles in render)
-  {
-    const sw = document.createElement("div");
-    sw.className = "cap-switch";
-    // names: box / halo / above
-    try { window.__nameStyle = localStorage.getItem("gaddaline-namestyle") || "box"; } catch (e) { window.__nameStyle = "box"; }
-    sw.appendChild(document.createTextNode("Names "));
-    [["box", "Box"], ["halo", "Halo"], ["above", "Above"]].forEach(([k, label]) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.textContent = label; b.dataset.names = k;
-      b.title = { box: "A page-coloured box behind each name (as before)", halo: "No box: a thin outline around the letters", above: "No box: the name sits just above its line" }[k];
-      b.classList.toggle("active", k === window.__nameStyle);
-      b.addEventListener("click", () => {
-        window.__nameStyle = k;
-        try { localStorage.setItem("gaddaline-namestyle", k); } catch (e) {}
-        sw.querySelectorAll("button[data-names]").forEach(x => x.classList.toggle("active", x.dataset.names === k));
-        rerenderKeepingSelection();
-      });
-      sw.appendChild(b);
-    });
-    document.body.appendChild(sw);
-  }
   // the Sides switch in the app bar (next to Show): what above / below
   // Gadda's line means (see sideMode); the choice is remembered
   const sidesFilter = document.createElement("div");
@@ -3859,6 +3830,8 @@
   function rerenderKeepingSelection() {
     searchSelected = new Set(lastSelectedNames);
     applyFilter();
+    // the hints depend on what can be scrolled now (after a zoom, a new side…)
+    if (window.__cueSync) requestAnimationFrame(window.__cueSync);
   }
   let pendingZoom = null;
   function zoomBy(factor, clientX) {
@@ -4089,9 +4062,10 @@
 </script>
 <div class="cue cue-top" id="cue-top" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 13V2M1 5.5 5 1.5 9 5.5"/></svg><span class="cue-txt"><b>Scroll up</b> <span>· to see more about Gadda's private life</span></span><span class="cue-quiet">↑ Gadda's private life</span></div>
 <div class="cue cue-bottom" id="cue-bottom" aria-hidden="true"><svg width="14" height="20" viewBox="0 0 14 20"><rect class="mouse" x="0.7" y="0.7" width="12.6" height="18.6" rx="6.3"/><rect class="wheel" x="6" y="4.5" width="2" height="4" rx="1"/></svg><svg width="10" height="14" viewBox="0 0 10 14"><path class="arr" d="M5 1v11M1 8.5 5 12.5 9 8.5"/></svg><span class="cue-txt"><b>Scroll down</b> <span>· to see more about his literary and working world</span></span><span class="cue-quiet">↓ his literary and working world</span></div>
-<div class="cue cue-x" id="cue-x" aria-hidden="true"><svg width="34" height="12" viewBox="0 0 34 12"><path class="arr" d="M5 2 1 6l4 4M1 6h32M29 2l4 4-4 4"/></svg><span class="cue-txt"><b>Shift + scroll</b><br><span>or swipe sideways · move through the years</span></span></div>
+<div class="cue cue-x" id="cue-x" aria-hidden="true"><svg width="34" height="12" viewBox="0 0 34 12"><path class="arr" d="M5 2 1 6l4 4M1 6h32M29 2l4 4-4 4"/></svg><span class="cue-txt"><b>Shift + scroll</b><br><span>or swipe sideways · move through the years</span></span><span class="cue-quiet">← shift + scroll through the years →</span></div>
 <script>
-  // gesture cues: shown on opening; each disappears once its gesture is used
+  // gesture cues: shown on opening; once its gesture is used each one turns
+  // into quiet words (see .cue.quiet) — this is remembered in the browser
   // and is remembered in this browser (so they don't come back every visit)
   (function () {
     const KEY = "gaddaline-cues-used";
@@ -4106,7 +4080,9 @@
     }
     // once the up / down scroll has been used, its hint doesn't vanish: it
     // stays as a quiet line of text saying what that side of the graph is
-    const quiet = k => !!(k !== "x" && used[k] && (!window.__canSlide || window.__canSlide()));
+    const available = k => (k === "x" ? document.documentElement.scrollWidth > window.innerWidth + 4
+                                       : !window.__canSlide || window.__canSlide());
+    const quiet = k => !!(used[k] && available(k));
     function sync() {
       Object.keys(ids).forEach(k => {
         const e = el(k); if (!e) return;
