@@ -150,7 +150,9 @@ header p { color:#9a9080; font-size:1rem; }
 .coll-tree { border-top:1px solid var(--border); margin:-8px 0 0.5rem 1.25rem; }
 .coll-grid-wrap { margin-bottom:0.75rem; }
 /* All volumes on one row; scrolls sideways only if the screen is too narrow. */
-.coll-grid { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(120px,1fr); overflow-x:auto; padding-bottom:6px; }
+/* tiles never grow past 170px: with a filter only one or two volumes are
+   left, and they keep the size they have in the full row (no giant cover) */
+.coll-grid { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(120px,170px); justify-content:start; overflow-x:auto; padding-bottom:6px; }
 .sigla-row { grid-auto-columns:160px; }
 .coll-vol-tile { flex-direction:column; align-items:flex-start; gap:0.5rem; }
 .coll-vol-tile .coll-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
@@ -162,7 +164,7 @@ header p { color:#9a9080; font-size:1rem; }
 .coll-vol-tile { align-items:stretch; }
 .coll-vol-tile .coll-cover { width:100%; height:auto; aspect-ratio:2 / 3; object-fit:contain; object-position:center bottom;
   border:none; border-radius:0; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.22)); margin-bottom:0.2rem; }
-#adelphi-list .coll-grid { grid-auto-columns:minmax(150px,1fr); }
+#adelphi-list .coll-grid { grid-auto-columns:minmax(150px,170px); }
 /* long titles stop after 4 lines (the open volume shows everything) */
 .coll-vol-tile .sig-title { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
 /* Indented under the tile row so the contents read as belonging to the open volume. */
