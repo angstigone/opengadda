@@ -583,6 +583,21 @@
   .tl-work:hover { background: linear-gradient(to left, #0f4a2b var(--cap, 0px), rgba(26,106,64,0.4) var(--cap, 0px)); }
   .tl-overview .ov-work { position: absolute; height: 2px; background: rgba(26,106,64,0.55); border-radius: 1px; }
   .tl-workrun { text-transform: none; letter-spacing: 0.06em; }
+  /* ---- "where am I": a thin line for his whole life (1893–1973) right under
+     the year axis, above the Places / Works strips, with a small marker on
+     the middle of the part on screen — drag it or click the line to move
+     (user, 2026-12-29: no black frame, no decade steps, no readout) ---- */
+  .tl-mini { position: fixed; left: 12px; right: 12px; height: 12px; z-index: 57;
+    display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 8px; color: #8c8374; }
+  .tl-mini[hidden] { display: none; }
+  .tl-mini .mm-end { flex: 0 0 auto; letter-spacing: 0.04em; }
+  .tl-mini .mini-map { position: relative; flex: 1 1 auto; height: 12px; cursor: pointer; }
+  .tl-mini .mini-map::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: #ddd4c4; }
+  .tl-mini .mm-tick { position: absolute; top: 3px; height: 6px; width: 1px; margin-left: -0.5px; background: #cdc3b1; pointer-events: none; }
+  .tl-mini .mm-frame { position: absolute; top: 2px; width: 16px; height: 8px; margin-left: -8px; border-radius: 4px;
+    background: #1a1814; cursor: grab; box-shadow: 0 0 0 2px var(--bg); }
+  .tl-mini .mm-frame:hover { background: #3a352c; }
+  .tl-mini .mm-frame.dragging { cursor: grabbing; }
   .tl-layers .person-row { height: 15px; }
   .tl-layers .person-row .tl-place { top: 1px; }
   .tl-rowname { position: absolute; left: 6px; top: 1px; z-index: 2; font-family: var(--mono); font-size: 8.5px; line-height: 13px;
@@ -939,11 +954,12 @@
   let pinLabels = () => {};
   // the legend's band at the bottom of the page (the graph ends above it)
   // (from the card's top edge down to the window's bottom; nothing when closed)
-  const legendSpace = () => {
+  const legendBand = () => {
     const box = document.querySelector(".legend-box");
     if (!box || box.classList.contains("folded")) return 0;
     return Math.max(0, window.innerHeight - box.getBoundingClientRect().top + 6);
   };
+  const legendSpace = () => legendBand();
   // sender types picked in the legend: only people of these letter
   // categories are drawn ("__none" = no letters); empty = everyone
   const activeCats = new Set();
@@ -4091,6 +4107,8 @@
     const SHORT_PLACE = { "Altopiano di Asiago": "Asiago", "Isonzo front (Friuli)": "Isonzo", "Val Camonica": "Camonica", "Buenos Aires": "B. Aires" };
     // the full name when it fits, else a short form, else nothing
     const fitLabel = (p, w) => [placeLabel(p), SHORT_PLACE[p]].find(t => t && w > t.length * 5.6 + 4) || "";
+    // "places" = the year-aligned Places / Works strips (+ selected people's rows),
+    // always under the whole-life line (see .tl-mini)
     const LAYER_MODE = "places"; // "places" | "works" | "overview" | "off"
     let mode = LAYER_MODE;
 
@@ -4197,6 +4215,66 @@
       return 1;
     }
 
+    // ---- "where am I" bar (bottom of the window) ----
+    const mini = document.createElement("div"); mini.className = "tl-mini";
+    mini.innerHTML = `<span class="mm-end">${gadda.birth}</span><div class="mini-map"></div><span class="mm-end">${gadda.death}</span>`;
+    document.body.appendChild(mini);
+    const map = mini.querySelector(".mini-map");
+    const L0 = () => gadda.birth, L1 = () => gadda.death + 1;
+    const mx = y => (y - L0()) / (L1() - L0()) * map.clientWidth;
+    const mInvert = px => L0() + px / map.clientWidth * (L1() - L0());
+    const inMonths = () => window.__inYearView && window.__inYearView();
+    // the years on screen: from the names column's edge to the window's right edge
+    function onScreen() {
+      if (inMonths()) return [activeYear, activeYear + 1];
+      const g = geom(); if (!g) return null;
+      const [y0, y1] = g.x.domain();
+      const leftPx = Math.max(g.screenX(y0), margin.left / g.upp);
+      return [Math.max(y0, g.yearAt(leftPx)), Math.min(y1, g.yearAt(window.innerWidth))];
+    }
+    let mFrame = null;
+    function buildMini() {
+      map.innerHTML = "";
+      for (let y = Math.ceil(L0() / 10) * 10; y < L1(); y += 10) {
+        const t = document.createElement("span"); t.className = "mm-tick"; t.style.left = mx(y) + "px"; map.appendChild(t);
+      }
+      mFrame = document.createElement("div"); mFrame.className = "mm-frame"; map.appendChild(mFrame);
+      mFrame.addEventListener("pointerdown", startDrag);
+      placeMini();
+    }
+    // the marker sits on the middle of the years on screen
+    function placeMini() {
+      const v = onScreen(); if (!v || !mFrame) return;
+      mFrame.style.left = mx((v[0] + v[1]) / 2) + "px";
+    }
+    // click the map: that year comes to the middle (in a year view: that year opens)
+    let mDragged = false;
+    map.addEventListener("click", ev => {
+      if (ev.target === mFrame || mDragged) return;
+      const y = mInvert(ev.clientX - map.getBoundingClientRect().left);
+      hideTip();
+      if (activeYear != null) { openYear(Math.min(gadda.death, Math.max(gadda.birth, Math.floor(y)))); return; }
+      centreOn(y);
+    });
+    map.addEventListener("mousemove", ev => {
+      if (ev.target === mFrame) { hideTip(); return; }
+      const y = Math.floor(mInvert(ev.clientX - map.getBoundingClientRect().left));
+      const ws = (DATA.workYears[y] || []).map(([k, n]) => `${k} ${n}`).join(", ");
+      showTip(ev, `<div class="tt-y">${y}</div><div>${gaddaPlaceIn(y) || "—"}</div>` + (ws ? `<div class="tt-p">${ws}</div>` : "") +
+        `<div class="tt-p">click to go there</div>`);
+    });
+    map.addEventListener("mouseleave", hideTip);
+    // drag the frame: the graph follows
+    function startDrag(ev) {
+      if (inMonths() || activeYear != null) return;
+      ev.preventDefault(); mDragged = false;
+      mFrame.setPointerCapture(ev.pointerId); mFrame.classList.add("dragging"); hideTip();
+      const left = map.getBoundingClientRect().left;
+      const move = e => { mDragged = true; centreOn(mInvert(e.clientX - left)); };
+      const up = () => { mFrame.classList.remove("dragging"); mFrame.removeEventListener("pointermove", move); mFrame.removeEventListener("pointerup", up); setTimeout(() => { mDragged = false; }, 0); };
+      mFrame.addEventListener("pointermove", move); mFrame.addEventListener("pointerup", up);
+    }
+
     // the graph's geometry, read from the main drawing
     const graphSvg = () => { const t = document.querySelector(".time-label"); return t && t.ownerSVGElement; };
     function geom() {
@@ -4274,9 +4352,14 @@
     function build() {
       box.innerHTML = ""; inner = null; frame = null; ovScale = null; room = 0; personRows = 0;
       const g = geom();
+      // the whole-life line first, the strips under it
+      const TRACK_H = 14;
+      mini.hidden = !g;
+      if (g) { mini.style.top = (g.top + 1) + "px"; buildMini(); }
+      const track = g ? TRACK_H : 0;
       const hidden = mode === "off" || !g || (window.__inYearView && window.__inYearView());
-      if (hidden) { document.body.style.setProperty("--layers-h", "0px"); if (window.__setLayersRoom) window.__setLayersRoom(0); return; }
-      box.style.top = g.top + "px";
+      if (hidden) { document.body.style.setProperty("--layers-h", track + "px"); if (window.__setLayersRoom) window.__setLayersRoom(track); return; }
+      box.style.top = (g.top + track) + "px";
       const [y0, y1] = g.x.domain();
       let workRows = 0;
       if (mode === "places" || mode === "works") {
@@ -4318,8 +4401,8 @@
           });
         }
         const h = mode === "works" ? worksH : 16 + workRows * 16 + personRows * 15;
-        document.body.style.setProperty("--layers-h", (h + 10) + "px");
-        room = h + 4;
+        document.body.style.setProperty("--layers-h", (h + 10 + track) + "px");
+        room = h + 4 + track;
       } else if (mode === "overview") {
         const ov = document.createElement("div"); ov.className = "tl-overview"; box.appendChild(ov);
         const W = () => ov.clientWidth;
@@ -4378,6 +4461,7 @@
     }
     // on scroll: only move things (cheap)
     function place() {
+      placeMini();
       const g = geom(); if (!g) return;
       if (inner) box.querySelectorAll(".lay-inner").forEach(el => { el.style.transform = `translateX(${g.r.left}px)`; });
       // a work's name stays in view while its bar runs past the window's left edge
